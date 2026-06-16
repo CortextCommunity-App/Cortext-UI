@@ -4,24 +4,50 @@ on:
   push:
     branches:
       - main
+
 jobs:
   notify:
     name: Send Telegram Git Log
     runs-on: ubuntu-latest
     
     steps:
-      - name: Send Telegram Notification
-        uses: appleboy/telegram-action@master
-        with:
-          to: ${{ secrets.TELEGRAM_CHAT_ID }}
-          token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          message_thread_id: ${{ secrets.TELEGRAM_TOPIC_FRONTEND }}
-          format: markdown
-          disable_web_page_preview: true
-          message: |
-            🖥️ *Cortext-UI Git Activity*
-            
-            👤 *Author:* ${{ github.actor }}
-            📝 *Commit:* ${{ github.event.head_commit.message }}
-            🌿 *Branch:* ${{ github.ref_name }}
-            🔗 [View Commit](https://github.com/${{ github.repository }}/commit/${{ github.sha }})
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        
+      - name: Send Telegram Notification via cURL
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TOPIC_ID: ${{ secrets.TELEGRAM_TOPIC_FRONTEND }}
+          ACTOR: ${{ github.actor }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          REF: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          # 1. Format the message text
+          TEXT="🚀 *Cortext-UI Git Activity*
+          
+          👤 *Author:* $ACTOR
+          📝 *Commit:* $COMMIT_MSG
+          🌿 *Branch:* $REF
+          🔗 [View Commit](https://github.com/$REPO/commit/$SHA)"
+          
+          # 2. Build secure JSON payload. 
+          # --argjson forces TOPIC_ID to be an integer so Telegram doesn't ignore it!
+          PAYLOAD=$(jq -n \
+            --arg chat_id "$CHAT_ID" \
+            --argjson thread_id "$TOPIC_ID" \
+            --arg text "$TEXT" \
+            '{
+              chat_id: $chat_id, 
+              message_thread_id: $thread_id, 
+              text: $text, 
+              parse_mode: "Markdown", 
+              disable_web_page_preview: true
+            }')
+          
+          # 3. Send direct POST request to Telegram API
+          curl -s -X POST "https://api.telegram.org/bot$BOT_TOKEN/sendMessage" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD"
