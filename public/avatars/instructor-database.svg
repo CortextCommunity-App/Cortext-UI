@@ -1,0 +1,17 @@
+<svg width="400" height="400" viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="g" x1="54" y1="44" x2="346" y2="356" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1E73BE"/>
+      <stop offset="1" stop-color="#0B3F8C"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" rx="120" fill="url(#g)"/>
+  <circle cx="308" cy="92" r="46" fill="#6FA8DC" fill-opacity="0.18"/>
+  <circle cx="92" cy="308" r="70" fill="#F58220" fill-opacity="0.10"/>
+  <ellipse cx="200" cy="150" rx="72" ry="26" fill="#FFFFFF" fill-opacity="0.14"/>
+  <ellipse cx="200" cy="180" rx="72" ry="26" fill="#FFFFFF" fill-opacity="0.14"/>
+  <ellipse cx="200" cy="210" rx="72" ry="26" fill="#FFFFFF" fill-opacity="0.14"/>
+  <circle cx="200" cy="184" r="62" fill="#F8FAFC" fill-opacity="0.96"/>
+  <path d="M152 286C164 244 184 220 200 220C216 220 236 244 248 286V304H152V286Z" fill="#F8FAFC" fill-opacity="0.96"/>
+  <text x="200" y="358" text-anchor="middle" font-family="Arial, sans-serif" font-size="46" font-weight="700" fill="#FFFFFF">RD</text>
+</svg>

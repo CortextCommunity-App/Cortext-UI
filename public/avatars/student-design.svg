@@ -1,0 +1,16 @@
+<svg width="400" height="400" viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="g" x1="46" y1="48" x2="354" y2="352" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F5A24A"/>
+      <stop offset="1" stop-color="#F58220"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" rx="120" fill="url(#g)"/>
+  <circle cx="308" cy="88" r="46" fill="#FFFFFF" fill-opacity="0.15"/>
+  <circle cx="90" cy="308" r="74" fill="#082B63" fill-opacity="0.12"/>
+  <rect x="88" y="86" width="214" height="20" rx="10" fill="#FFFFFF" fill-opacity="0.18"/>
+  <rect x="118" y="118" width="160" height="12" rx="6" fill="#FFFFFF" fill-opacity="0.14"/>
+  <circle cx="200" cy="188" r="64" fill="#F8FAFC" fill-opacity="0.96"/>
+  <path d="M152 286C164 244 184 220 200 220C216 220 236 244 248 286V304H152V286Z" fill="#F8FAFC" fill-opacity="0.96"/>
+  <text x="200" y="358" text-anchor="middle" font-family="Arial, sans-serif" font-size="46" font-weight="700" fill="#FFFFFF">UI</text>
+</svg>

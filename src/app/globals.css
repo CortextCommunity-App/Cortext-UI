@@ -1,0 +1,636 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --color-primary-blue: #0b3f8c;
+  --color-deep-navy: #082b63;
+  --color-tech-blue: #1e73be;
+  --color-light-blue: #6fa8dc;
+  --color-primary-orange: #f58220;
+  --color-soft-orange: #f5a24a;
+  --color-peach: #f6d5b5;
+  --color-sidebar-background: #ffffff;
+  --color-light-gray: #e9eef5;
+  --color-dark-text: #1f2937;
+  --color-section-title: #6b7280;
+  --color-page-background: #f8fafc;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+  scroll-behavior: smooth;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar {
+  display: none;
+}
+
+body {
+  min-height: 100%;
+  margin: 0;
+  background: #ffffff;
+  color: var(--color-dark-text);
+  font-family: var(--font-plus-jakarta-sans), sans-serif;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+body::-webkit-scrollbar {
+  display: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+[data-slot="scroll-area-scrollbar"] {
+  display: none;
+}
+
+.cortex-md-editor {
+  background: #ffffff;
+}
+
+.cortex-md-editor .w-md-editor {
+  background-color: var(--color-page-background);
+  color: var(--color-dark-text);
+  border: 0;
+  box-shadow: none;
+}
+
+.cortex-md-editor .w-md-editor-toolbar {
+  min-height: 50px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-light-gray);
+  background: linear-gradient(180deg, #ffffff 0%, var(--color-page-background) 100%);
+}
+
+.cortex-md-editor .w-md-editor-toolbar ul {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cortex-md-editor .w-md-editor-toolbar li {
+  border-radius: 10px;
+}
+
+.cortex-md-editor .w-md-editor-toolbar li button {
+  color: var(--color-deep-navy);
+  border-radius: 10px;
+}
+
+.cortex-md-editor .w-md-editor-toolbar li button:hover {
+  background: #eef5ff;
+}
+
+.cortex-md-editor .w-md-editor-content,
+.cortex-md-editor .w-md-editor-text {
+  background: var(--color-page-background);
+}
+
+.cortex-md-editor .w-md-editor-text {
+  min-height: 280px;
+}
+
+.cortex-md-editor .w-md-editor-text textarea,
+.cortex-md-editor .w-md-editor-text-input,
+.cortex-md-editor .w-md-editor-text-pre,
+.cortex-md-editor .w-md-editor-text-pre > code,
+.cortex-md-editor .w-md-editor-preview,
+.cortex-md-editor .wmde-markdown {
+  padding: 18px;
+  font-size: 0.95rem;
+  line-height: 1.75rem;
+  color: var(--color-dark-text) !important;
+  -webkit-text-fill-color: var(--color-dark-text) !important;
+  caret-color: var(--color-dark-text);
+  background: var(--color-page-background) !important;
+}
+
+.cortex-md-editor .w-md-editor-text textarea::placeholder {
+  color: var(--color-section-title);
+  -webkit-text-fill-color: var(--color-section-title);
+}
+
+.cortex-md-editor .wmde-markdown {
+  min-height: 280px;
+}
+
+.cortex-md-editor .wmde-markdown code,
+.cortex-md-editor .wmde-markdown pre {
+  background: #f8fafc;
+  color: var(--color-dark-text);
+}
+
+.cortex-markdown-preview .wmde-markdown {
+  background: transparent !important;
+  color: var(--color-dark-text) !important;
+  font-size: 0.95rem;
+  line-height: 1.85rem;
+}
+
+.cortex-markdown-preview .wmde-markdown > :first-child {
+  margin-top: 0;
+}
+
+.cortex-markdown-preview .wmde-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.cortex-markdown-preview .wmde-markdown h1,
+.cortex-markdown-preview .wmde-markdown h2,
+.cortex-markdown-preview .wmde-markdown h3,
+.cortex-markdown-preview .wmde-markdown h4 {
+  color: var(--color-deep-navy);
+}
+
+.cortex-markdown-preview .wmde-markdown p,
+.cortex-markdown-preview .wmde-markdown li,
+.cortex-markdown-preview .wmde-markdown blockquote {
+  color: var(--color-dark-text);
+}
+
+.cortex-markdown-preview .wmde-markdown pre {
+  overflow-x: auto;
+  border: 1px solid rgba(30, 115, 190, 0.14);
+  border-radius: 1rem;
+  background: linear-gradient(180deg, #f8fbff 0%, #f1f6ff 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 10px 24px rgba(11, 63, 140, 0.06);
+  padding: 1rem 1.125rem;
+  line-height: 1.7;
+}
+
+.cortex-markdown-preview .wmde-markdown code {
+  border-radius: 0.5rem;
+  background: #edf4ff;
+  color: var(--color-deep-navy);
+  padding: 0.15rem 0.35rem;
+  box-shadow: inset 0 0 0 1px rgba(30, 115, 190, 0.08);
+}
+
+.cortex-markdown-preview .wmde-markdown pre code {
+  background: transparent;
+  color: #0f274f;
+  box-shadow: none;
+  font-size: 0.84rem;
+  line-height: 1.7;
+  padding: 0;
+  text-shadow: none;
+}
+
+.cortex-markdown-preview .wmde-markdown a {
+  color: var(--color-primary-blue);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+.dark .cortex-md-editor .w-md-editor {
+  background-color: var(--color-deep-navy);
+  color: #f8fafc;
+}
+
+.dark .cortex-md-editor .w-md-editor-toolbar {
+  border-bottom-color: rgba(233, 238, 245, 0.16);
+  background: linear-gradient(180deg, #0b3f8c 0%, #082b63 100%);
+}
+
+.dark .cortex-md-editor .w-md-editor-toolbar li button {
+  color: #f8fafc;
+}
+
+.dark .cortex-md-editor .w-md-editor-toolbar li button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.dark .cortex-md-editor .w-md-editor-content,
+.dark .cortex-md-editor .w-md-editor-text,
+.dark .cortex-md-editor .w-md-editor-text textarea,
+.dark .cortex-md-editor .w-md-editor-text-input,
+.dark .cortex-md-editor .w-md-editor-text-pre,
+.dark .cortex-md-editor .w-md-editor-text-pre > code,
+.dark .cortex-md-editor .w-md-editor-preview,
+.dark .cortex-md-editor .wmde-markdown {
+  background: var(--color-deep-navy);
+  color: #f8fafc;
+}
+
+.dark .cortex-md-editor .w-md-editor-text textarea::placeholder {
+  color: rgba(248, 250, 252, 0.65);
+}
+
+.dark .cortex-md-editor .wmde-markdown code,
+.dark .cortex-md-editor .wmde-markdown pre {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+}
+
+[data-sileo-viewport] {
+  --sileo-width: 372px;
+  z-index: 120;
+}
+
+[data-sileo-toast] {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #e9eef5 !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: 0 18px 40px rgba(8, 43, 99, 0.16) !important;
+}
+
+[data-sileo-toast]::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: linear-gradient(180deg, #0b3f8c 0%, #1e73be 100%);
+}
+
+[data-sileo-toast][data-state="success"] {
+  --_c: #0b4ea2;
+}
+
+[data-sileo-toast][data-state="loading"] {
+  --_c: #082b63;
+}
+
+[data-sileo-toast][data-state="error"] {
+  --_c: #c2410c;
+}
+
+[data-sileo-toast][data-state="warning"] {
+  --_c: #f58220;
+}
+
+[data-sileo-toast][data-state="info"] {
+  --_c: #1e73be;
+}
+
+[data-sileo-toast][data-state="action"] {
+  --_c: #0b3f8c;
+}
+
+[data-sileo-header] {
+  padding: 0.9rem 1rem 0.7rem !important;
+}
+
+[data-sileo-header-inner] {
+  gap: 0.7rem !important;
+}
+
+[data-sileo-badge] {
+  box-shadow: inset 0 0 0 1px rgba(11, 63, 140, 0.08);
+}
+
+[data-sileo-title] {
+  color: #082b63 !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em;
+}
+
+[data-sileo-description] {
+  color: #6b7280 !important;
+  padding: 0.15rem 1rem 1rem !important;
+  font-size: 0.875rem !important;
+  line-height: 1.5rem !important;
+}
+
+[data-sileo-button] {
+  margin: 0.25rem 1rem 1rem !important;
+  border-radius: 9999px !important;
+  font-weight: 600 !important;
+}
+
+@keyframes cortex-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cortex-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cortex-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes cortex-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes cortex-progress {
+  0% {
+    transform: translateX(-100%) scaleX(0.35);
+  }
+  50% {
+    transform: translateX(18%) scaleX(0.92);
+  }
+  100% {
+    transform: translateX(132%) scaleX(0.5);
+  }
+}
+
+@keyframes cortex-dot {
+  0%,
+  70%,
+  100% {
+    opacity: 0.42;
+    transform: translateY(0) scale(0.88);
+  }
+  35% {
+    opacity: 1;
+    transform: translateY(-1px) scale(1.08);
+  }
+}
+
+@keyframes cortex-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes cortex-pulse-soft {
+  0%,
+  100% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes cortex-text-breathe {
+  0%,
+  100% {
+    opacity: 0.84;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes cortex-logo-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.02);
+  }
+}
+
+.cortex-enter {
+  animation: cortex-fade-up 280ms ease-out both;
+}
+
+.cortex-enter-soft {
+  animation: cortex-fade-in 240ms ease-out both;
+}
+
+.cortex-pop {
+  animation: cortex-pop-in 220ms ease-out both;
+}
+
+.cortex-shimmer {
+  animation: cortex-shimmer 1.8s linear infinite;
+}
+
+.cortex-progress-fill {
+  transform-origin: left center;
+  animation: cortex-progress 2.2s ease-in-out infinite;
+}
+
+.cortex-progress-shimmer {
+  animation: cortex-shimmer 1.9s ease-in-out infinite;
+}
+
+.cortex-dot {
+  animation: cortex-dot 1.2s ease-in-out infinite;
+}
+
+.cortex-float {
+  animation: cortex-float 7.2s ease-in-out infinite;
+}
+
+.cortex-pulse-soft {
+  animation: cortex-pulse-soft 5.4s ease-in-out infinite;
+}
+
+.cortex-text-breathe {
+  animation: cortex-text-breathe 3.2s ease-in-out infinite;
+}
+
+.cortex-logo-pulse {
+  animation: cortex-logo-pulse 2.8s ease-in-out infinite;
+}
+
+.cortex-delay-1 {
+  animation-delay: 70ms;
+}
+
+.cortex-delay-2 {
+  animation-delay: 140ms;
+}
+
+.cortex-delay-3 {
+  animation-delay: 210ms;
+}
+
+.cortex-delay-4 {
+  animation-delay: 280ms;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    .cortex-enter,
+    .cortex-enter-soft,
+    .cortex-pop,
+    .cortex-shimmer,
+    .cortex-progress-fill,
+    .cortex-progress-shimmer,
+    .cortex-dot,
+    .cortex-float,
+    .cortex-pulse-soft,
+    .cortex-text-breathe,
+    .cortex-logo-pulse {
+      animation: none !important;
+      transform: none !important;
+      transition: none !important;
+    }
+  }
+}

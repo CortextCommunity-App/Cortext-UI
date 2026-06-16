@@ -1,0 +1,16 @@
+<svg width="400" height="400" viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="g" x1="44" y1="46" x2="356" y2="354" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0B3F8C"/>
+      <stop offset="1" stop-color="#6FA8DC"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" rx="120" fill="url(#g)"/>
+  <circle cx="308" cy="88" r="44" fill="#F58220" fill-opacity="0.18"/>
+  <circle cx="84" cy="306" r="74" fill="#FFFFFF" fill-opacity="0.10"/>
+  <rect x="86" y="84" width="220" height="20" rx="10" fill="#FFFFFF" fill-opacity="0.18"/>
+  <rect x="114" y="116" width="164" height="12" rx="6" fill="#FFFFFF" fill-opacity="0.16"/>
+  <circle cx="200" cy="188" r="64" fill="#F8FAFC" fill-opacity="0.96"/>
+  <path d="M152 286C164 244 184 220 200 220C216 220 236 244 248 286V304H152V286Z" fill="#F8FAFC" fill-opacity="0.96"/>
+  <text x="200" y="358" text-anchor="middle" font-family="Arial, sans-serif" font-size="46" font-weight="700" fill="#FFFFFF">NS</text>
+</svg>
