@@ -26,7 +26,7 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           # 1. Format the message text
-          TEXT="🚀 *Cortext-UI Git Activity*
+          TEXT="🖥️ *Cortext-UI Git Activity*
           
           👤 *Author:* $ACTOR
           📝 *Commit:* $COMMIT_MSG
