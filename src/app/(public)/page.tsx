@@ -24,9 +24,9 @@ export default function LandingPage() {
       <LandingNavbar />
 
       <main className="min-h-screen bg-white">
-        <section className="px-6 pb-24 pt-16 text-center">
+        <section className="px-4 pb-20 pt-12 text-center sm:px-6 sm:pb-24 sm:pt-16">
           <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[40px] px-2 py-2">
-            <div className="pointer-events-none absolute left-1/2 top-24 h-44 w-[28rem] -translate-x-1/2 rounded-full bg-[#F58220]/10 blur-3xl" />
+            <div className="pointer-events-none absolute left-1/2 top-24 h-44 w-[min(28rem,90vw)] -translate-x-1/2 rounded-full bg-[#F58220]/10 blur-3xl" />
             <div className="pointer-events-none absolute left-[14%] top-28 h-28 w-28 rounded-full bg-[#6FA8DC]/10 blur-3xl" />
             <div className="pointer-events-none absolute right-[12%] top-48 h-32 w-32 rounded-[2rem] border border-[#E9EEF5] bg-white/70 shadow-sm rotate-6" />
             <div className="pointer-events-none absolute right-[19%] top-[16rem] hidden h-28 w-36 rounded-[2rem] border border-[#E9EEF5] bg-white/60 shadow-sm rotate-6 lg:block" />
@@ -51,7 +51,7 @@ export default function LandingPage() {
               <Badge className="border-0 bg-[color:rgb(11_63_140_/_0.08)] px-4 py-1.5 text-[var(--color-primary-blue)]">
                 Cortex Community
               </Badge>
-              <h1 className="mx-auto mt-8 max-w-5xl text-center text-5xl font-black leading-[0.95] tracking-[-0.04em] text-[#082B63] md:text-7xl lg:text-8xl">
+              <h1 className="mx-auto mt-8 max-w-5xl text-center text-4xl font-black leading-[0.98] tracking-[-0.04em] text-[#082B63] sm:text-5xl md:text-7xl lg:text-8xl">
                 Building your next{" "}
                 <span className="bg-gradient-to-r from-[#F58220] to-[#F5A24A] bg-clip-text text-transparent">
                   learning move
@@ -63,7 +63,7 @@ export default function LandingPage() {
                 trusted answers, follow topics, and grow through lessons and
                 coding challenges.
               </p>
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+              <div className="mt-8 flex flex-col items-center justify-center gap-3 min-[380px]:flex-row min-[380px]:flex-wrap sm:gap-4">
                 <Button
                   asChild
                   className="rounded-xl bg-[#0B3F8C] px-7 py-3 font-semibold !text-white shadow-sm transition hover:bg-[#082B63] hover:!text-white"
@@ -81,7 +81,7 @@ export default function LandingPage() {
 
               <div className="relative mt-6 flex justify-center">
                 <div className="pointer-events-none absolute top-8 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(111,168,220,0.26),transparent_70%)] blur-3xl sm:h-80 sm:w-80" />
-                <div className="pointer-events-none absolute top-20 h-40 w-[28rem] rounded-full bg-[radial-gradient(circle,rgba(30,115,190,0.14),transparent_70%)] blur-3xl" />
+                <div className="pointer-events-none absolute top-20 h-40 w-[min(28rem,90vw)] rounded-full bg-[radial-gradient(circle,rgba(30,115,190,0.14),transparent_70%)] blur-3xl" />
                 <div className="pointer-events-none absolute bottom-12 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(245,130,32,0.14),transparent_70%)] blur-2xl sm:h-52 sm:w-52" />
                 <div className="pointer-events-none absolute left-[24%] top-10 h-6 w-6 rounded-full bg-[#F6D5B5]/50 blur-sm" />
                 <div className="pointer-events-none absolute right-[26%] bottom-16 h-10 w-10 rounded-full bg-[#6FA8DC]/20 blur-md" />

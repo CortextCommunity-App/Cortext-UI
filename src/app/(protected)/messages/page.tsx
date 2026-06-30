@@ -13,7 +13,7 @@ export default async function MessagesPage() {
   const currentUser = getCurrentMockUser(session);
 
   return (
-    <div className="h-[calc(100dvh-112px)] min-h-0 overflow-hidden">
+    <div className="h-[calc(100dvh-96px)] min-h-0 overflow-hidden lg:h-[calc(100dvh-112px)]">
       <MessagesWorkspace
         currentUser={{
           id: currentUser.id,

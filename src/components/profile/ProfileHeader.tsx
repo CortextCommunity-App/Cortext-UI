@@ -48,8 +48,8 @@ const metaItems = [
 
 export function ProfileHeader({ user }: ProfileHeaderProps) {
   return (
-    <Card className="overflow-hidden rounded-3xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
-      <div className="relative h-48 overflow-hidden bg-gradient-to-r from-[#082B63] via-[#0B3F8C] to-[#1E73BE]">
+    <Card className="overflow-hidden rounded-2xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0 sm:rounded-3xl">
+      <div className="relative h-40 overflow-hidden bg-gradient-to-r from-[#082B63] via-[#0B3F8C] to-[#1E73BE] sm:h-48">
         <div className="pointer-events-none absolute left-10 top-6 h-36 w-36 rounded-full bg-white/10 blur-3xl" />
         <div className="pointer-events-none absolute right-10 top-10 h-28 w-28 rounded-full bg-[#F58220]/20 blur-3xl" />
         <div className="pointer-events-none absolute left-1/3 top-16 h-20 w-48 rounded-full border border-white/14 bg-white/8 blur-sm" />
@@ -59,11 +59,11 @@ export function ProfileHeader({ user }: ProfileHeaderProps) {
         <DotPattern className="pointer-events-none absolute right-16 bottom-8 opacity-35" />
       </div>
 
-      <CardContent className="relative px-6 pb-6 pt-0">
+      <CardContent className="relative px-4 pb-5 pt-0 sm:px-6 sm:pb-6">
         <div className="-mt-16">
           <div className="grid gap-6 xl:grid-cols-[minmax(280px,320px)_minmax(0,1fr)_auto] xl:items-start">
             <div className="relative z-10 mx-auto w-full max-w-[320px] xl:mx-0">
-              <div className="relative overflow-hidden rounded-3xl border border-[#E9EEF5] bg-white p-6 shadow-xl ring-1 ring-[#D7E6FB]">
+              <div className="relative overflow-hidden rounded-2xl border border-[#E9EEF5] bg-white p-4 shadow-xl ring-1 ring-[#D7E6FB] sm:rounded-3xl sm:p-6">
                 <div className="pointer-events-none absolute left-4 top-4 h-20 w-20 rounded-full bg-[#6FA8DC]/12 blur-2xl" />
                 <div className="pointer-events-none absolute right-4 top-4 h-14 w-14 rounded-[18px] bg-[#F58220]/10 rotate-6" />
 
@@ -121,18 +121,18 @@ export function ProfileHeader({ user }: ProfileHeaderProps) {
                     Community member
                   </span>
                 </div>
-                <h1 className="text-3xl font-bold tracking-tight text-[#082B63] md:text-[2rem]">
+                <h1 className="break-words text-2xl font-bold tracking-tight text-[#082B63] sm:text-3xl md:text-[2rem]">
                   {user.name}
                 </h1>
                 <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]/70">
                   {user.title}
                 </p>
                 <div className="flex flex-wrap items-center gap-3 text-sm text-[#1F2937]/68">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-[#E9EEF5] bg-[#F8FAFC] px-3 py-1.5">
+                  <span className="inline-flex min-w-0 items-center gap-2 break-all rounded-full border border-[#E9EEF5] bg-[#F8FAFC] px-3 py-1.5">
                     <At size={14} className="text-[#0B3F8C]" />
                     {user.email}
                   </span>
-                  <span className="inline-flex items-center gap-2 rounded-full border border-[#E9EEF5] bg-[#F8FAFC] px-3 py-1.5">
+                  <span className="inline-flex min-w-0 items-center gap-2 break-words rounded-full border border-[#E9EEF5] bg-[#F8FAFC] px-3 py-1.5">
                     <UserCircle size={14} className="text-[#0B3F8C]" />
                     @{user.username}
                   </span>
@@ -146,12 +146,12 @@ export function ProfileHeader({ user }: ProfileHeaderProps) {
                   return (
                     <div
                       key={item.getValue(user)}
-                      className="flex items-center gap-3 rounded-2xl border border-[#E9EEF5] bg-[#F8FAFC] px-4 py-3"
+                      className="flex min-w-0 items-center gap-3 rounded-2xl border border-[#E9EEF5] bg-[#F8FAFC] px-4 py-3"
                     >
-                      <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#EAF3FF] text-[#0B3F8C] shadow-sm">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#EAF3FF] text-[#0B3F8C] shadow-sm">
                         <Icon size={18} weight="fill" />
                       </div>
-                      <p className="text-sm font-medium leading-6 text-[#1F2937]/76">
+                      <p className="min-w-0 break-words text-sm font-medium leading-6 text-[#1F2937]/76">
                         {item.getValue(user)}
                       </p>
                     </div>
@@ -237,12 +237,12 @@ export function ProfileHeader({ user }: ProfileHeaderProps) {
               </div>
             </div>
 
-            <div className="flex shrink-0 flex-wrap gap-3 pt-0 xl:justify-end xl:pt-6">
-              <div className="rounded-3xl border border-[#E9EEF5] bg-white p-4 shadow-sm">
+            <div className="flex min-w-0 shrink-0 flex-wrap gap-3 pt-0 xl:justify-end xl:pt-6">
+              <div className="w-full rounded-2xl border border-[#E9EEF5] bg-white p-4 shadow-sm sm:rounded-3xl xl:w-auto">
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]/60">
                   Profile Actions
                 </p>
-                <div className="mt-3 flex flex-col gap-3">
+                <div className="mt-3 flex flex-col gap-3 sm:flex-row xl:flex-col">
                   <Button className="h-11 rounded-xl bg-[#0B3F8C] px-5 text-white shadow-sm hover:bg-[#082B63]">
                     <PencilSimple size={18} />
                     <span>Edit Profile</span>

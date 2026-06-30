@@ -10,8 +10,8 @@ export function MessagesLoadingSkeleton() {
       <div className="pointer-events-none absolute -right-16 top-0 h-48 w-48 rounded-full bg-[#6FA8DC]/20 blur-3xl" />
       <div className="pointer-events-none absolute left-[40%] top-14 hidden h-28 w-28 rounded-full bg-[#F58220]/10 blur-3xl sm:block" />
 
-      <LoadingPanel className="flex h-full min-h-0 w-full overflow-hidden rounded-[32px] border-[#D7E4F5] bg-[linear-gradient(180deg,#FFFFFF_0%,#F9FBFE_100%)] p-0">
-        <div className="grid h-full min-h-0 w-full lg:grid-cols-[368px_minmax(0,1fr)]">
+      <LoadingPanel className="flex h-full min-h-0 w-full overflow-hidden rounded-[24px] border-[#D7E4F5] bg-[linear-gradient(180deg,#FFFFFF_0%,#F9FBFE_100%)] p-0 sm:rounded-[32px]">
+        <div className="grid h-full min-h-0 w-full min-w-0 lg:grid-cols-[minmax(320px,368px)_minmax(0,1fr)]">
           <section className="flex h-full min-h-0 flex-col overflow-hidden border-r border-[#E6EEF8] bg-[linear-gradient(180deg,#FFFFFF_0%,#FBFDFF_100%)]">
             <div className="shrink-0 border-b border-[#E9EEF5] px-5 pb-4 pt-5">
               <LoadingBackdrop className="rounded-[26px] shadow-none" contentClassName="px-4 py-4">

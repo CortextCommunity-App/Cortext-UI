@@ -45,7 +45,7 @@ export default function ForgotPasswordPage() {
             </Link>
           </Button>
           <div>
-            <h2 className="text-4xl font-black tracking-[-0.06em] text-[#082B63] sm:text-[2.8rem]">
+            <h2 className="text-3xl font-black tracking-[-0.06em] text-[#082B63] sm:text-[2.8rem]">
               Forgot your password?
             </h2>
             <p className="mt-2 max-w-xl text-base leading-7 text-[#1F2937]/65">
@@ -108,7 +108,7 @@ export default function ForgotPasswordPage() {
               <CardContent className="px-4 py-4 text-sm leading-6 text-[#1F2937]/65">
                 Reset instructions will be sent when backend integration is ready for{" "}
                 <span className="font-medium text-[#1F2937]">
-                  {submittedEmail || "your email"}
+                  <span className="break-all">{submittedEmail || "your email"}</span>
                 </span>.
               </CardContent>
             </Card>

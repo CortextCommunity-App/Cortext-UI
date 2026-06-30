@@ -266,8 +266,8 @@ export function PublicUserProfilePage({
       </div>
 
       <div className="relative z-10 space-y-5">
-        <Card className="overflow-hidden rounded-3xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
-          <div className="relative h-48 overflow-hidden bg-gradient-to-r from-[#082B63] via-[#0B3F8C] to-[#1E73BE]">
+        <Card className="overflow-hidden rounded-2xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0 sm:rounded-3xl">
+          <div className="relative h-40 overflow-hidden bg-gradient-to-r from-[#082B63] via-[#0B3F8C] to-[#1E73BE] sm:h-48">
             <div className="pointer-events-none absolute left-10 top-6 h-36 w-36 rounded-full bg-white/10 blur-3xl" />
             <div className="pointer-events-none absolute right-10 top-10 h-28 w-28 rounded-full bg-[#F58220]/20 blur-3xl" />
             <div className="pointer-events-none absolute left-1/3 top-16 h-20 w-48 rounded-full border border-white/14 bg-white/8 blur-sm" />
@@ -275,10 +275,10 @@ export function PublicUserProfilePage({
             <DotPattern className="pointer-events-none absolute left-8 top-7 opacity-55" />
           </div>
 
-          <CardContent className="relative px-6 pb-6 pt-0">
+          <CardContent className="relative px-4 pb-5 pt-0 sm:px-6 sm:pb-6">
             <div className="-mt-16 grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-              <div className="space-y-5">
-                <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+              <div className="min-w-0 space-y-5">
+                <div className="grid min-w-0 gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
                   <div className="mx-auto w-full max-w-[320px] lg:mx-0">
                     <div className="relative overflow-hidden rounded-3xl border border-[#E9EEF5] bg-white p-6 shadow-xl ring-1 ring-[#D7E6FB]">
                       <div className="pointer-events-none absolute left-4 top-4 h-20 w-20 rounded-full bg-[#6FA8DC]/12 blur-2xl" />
@@ -331,7 +331,7 @@ export function PublicUserProfilePage({
                     </div>
                   </div>
 
-                  <div className="space-y-4 pt-5 lg:pt-6">
+                  <div className="min-w-0 space-y-4 pt-5 lg:pt-6">
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-3">
                         <Badge className="rounded-full border-0 bg-[#EAF3FF] px-3 py-1 text-xs font-semibold text-[#0B3F8C]">
@@ -341,14 +341,14 @@ export function PublicUserProfilePage({
                           Community contributor
                         </span>
                       </div>
-                      <h1 className="text-3xl font-bold tracking-tight text-[#082B63] md:text-[2rem]">
+                      <h1 className="break-words text-2xl font-bold tracking-tight text-[#082B63] sm:text-3xl md:text-[2rem]">
                         {publicUser.fullName}
                       </h1>
                       <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]/70">
                         {publicUser.title}
                       </p>
                       <div className="flex flex-wrap items-center gap-3 text-sm text-[#1F2937]/68">
-                        <span className="inline-flex items-center gap-2 rounded-full border border-[#E9EEF5] bg-[#F8FAFC] px-3 py-1.5">
+                        <span className="inline-flex min-w-0 items-center gap-2 break-words rounded-full border border-[#E9EEF5] bg-[#F8FAFC] px-3 py-1.5">
                           <At size={14} className="text-[#0B3F8C]" />@
                           {publicUser.username}
                         </span>
@@ -380,12 +380,12 @@ export function PublicUserProfilePage({
                       ].map((item) => (
                         <div
                           key={item.label}
-                          className="flex items-center gap-3 rounded-2xl border border-[#E9EEF5] bg-[#F8FAFC] px-4 py-3"
+                          className="flex min-w-0 items-center gap-3 rounded-2xl border border-[#E9EEF5] bg-[#F8FAFC] px-4 py-3"
                         >
-                          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#EAF3FF] text-[#0B3F8C] shadow-sm">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#EAF3FF] text-[#0B3F8C] shadow-sm">
                             {item.icon}
                           </div>
-                          <p className="text-sm font-medium leading-6 text-[#1F2937]/76">
+                          <p className="min-w-0 break-words text-sm font-medium leading-6 text-[#1F2937]/76">
                             {item.label}
                           </p>
                         </div>
@@ -420,7 +420,7 @@ export function PublicUserProfilePage({
                 </div>
               </div>
 
-              <div className="space-y-5 pt-6 xl:pt-8">
+              <div className="min-w-0 space-y-5 pt-6 xl:pt-8">
                 <Card className="rounded-3xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
                   <CardHeader className="border-b border-[#E9EEF5] px-5 py-5">
                     <CardTitle className="text-lg font-semibold text-[#082B63]">
@@ -499,14 +499,14 @@ export function PublicUserProfilePage({
         </Card>
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="space-y-5">
+          <div className="min-w-0 space-y-5">
             <Card className="rounded-3xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
               <CardHeader className="border-b border-[#E9EEF5] px-6 py-5">
                 <CardTitle className="text-xl font-semibold text-[#082B63]">
                   Recent Questions
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4 px-6 py-5">
+              <CardContent className="space-y-4 px-4 py-5 sm:px-6">
                 {recentQuestions.length > 0 ? (
                   recentQuestions.map((question) => (
                     <Link
@@ -527,7 +527,7 @@ export function PublicUserProfilePage({
                           {question.updatedAt ?? question.createdAt}
                         </span>
                       </div>
-                      <p className="mt-3 text-lg font-semibold text-[#082B63]">
+                      <p className="mt-3 break-words text-lg font-semibold text-[#082B63]">
                         {question.title}
                       </p>
                       <p className="mt-2 text-sm leading-6 text-[#1F2937]/70">
@@ -567,7 +567,7 @@ export function PublicUserProfilePage({
                   Recent Answers
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4 px-6 py-5">
+              <CardContent className="space-y-4 px-4 py-5 sm:px-6">
                 {recentAnswers.length > 0 ? (
                   recentAnswers.map(({ answer, question }) => (
                     <Link
@@ -645,7 +645,7 @@ export function PublicUserProfilePage({
             </Card>
           </div>
 
-          <aside className="space-y-5">
+          <aside className="min-w-0 space-y-5">
             <Card className="rounded-3xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
               <CardHeader className="border-b border-[#E9EEF5] px-6 py-5">
                 <CardTitle className="text-lg font-semibold text-[#082B63]">
@@ -834,4 +834,3 @@ export function PublicUserProfilePage({
     </div>
   );
 }
-

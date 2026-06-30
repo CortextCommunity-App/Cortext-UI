@@ -2,7 +2,7 @@ import { MessagesLoadingSkeleton } from "@/components/loading/MessagesLoadingSke
 
 export default function MessagesLoading() {
   return (
-    <div className="h-[calc(100dvh-112px)] min-h-0 overflow-hidden">
+    <div className="h-[calc(100dvh-96px)] min-h-0 overflow-hidden lg:h-[calc(100dvh-112px)]">
       <MessagesLoadingSkeleton />
     </div>
   );

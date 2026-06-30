@@ -300,8 +300,8 @@ export function CertificatePreview({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
           <h2 className="text-xl font-semibold text-[#082B63]">Certificate Preview</h2>
           <p className="mt-1 text-sm text-[#1F2937]/65">
             Mock frontend certificate export. No backend verification is connected yet.
@@ -311,16 +311,16 @@ export function CertificatePreview({
           type="button"
           onClick={() => void handleDownloadPdf()}
           disabled={isDownloading}
-          className="h-11 rounded-xl bg-[#0B3F8C] px-5 text-white hover:bg-[#082B63] disabled:bg-[#0B3F8C]/70 disabled:text-white"
+          className="h-11 w-full rounded-xl bg-[#0B3F8C] px-5 text-white hover:bg-[#082B63] disabled:bg-[#0B3F8C]/70 disabled:text-white sm:w-auto"
         >
           <DownloadSimple size={18} />
           <span>{isDownloading ? "Preparing PDF..." : "Download PDF"}</span>
         </Button>
       </div>
 
-      <div className="scrollbar-hide overflow-x-auto rounded-2xl border border-[#E9EEF5] bg-white p-4 shadow-sm">
+      <div className="scrollbar-hide overflow-x-auto rounded-2xl border border-[#E9EEF5] bg-white p-2 shadow-sm sm:p-4">
         <div
-          className="relative mx-auto aspect-[1.6/1] min-w-[900px] overflow-hidden rounded-2xl"
+          className="relative mx-auto aspect-[1.6/1] min-w-[720px] overflow-hidden rounded-2xl sm:min-w-[900px]"
           style={{
             backgroundColor: "#FFFFFF",
             color: "#082B63",

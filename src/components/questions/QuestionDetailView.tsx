@@ -456,12 +456,12 @@ export function QuestionDetailView({
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <main className="space-y-5">
+        <main className="min-w-0 space-y-5">
           <Card className="cortex-enter overflow-hidden rounded-2xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
             <div className="h-1.5" style={{ backgroundColor: getQuestionStatusAccent(resolvedStatus) }} />
             <CardHeader className="border-b border-[#E9EEF5] px-5 py-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="space-y-3">
+                <div className="min-w-0 space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={`inline-flex items-center rounded-xl px-3 py-1 text-xs font-semibold ${getQuestionStatusClasses(resolvedStatus)}`}
@@ -479,7 +479,7 @@ export function QuestionDetailView({
                     </span>
                   </div>
 
-                  <CardTitle className="max-w-4xl text-3xl font-semibold tracking-[-0.03em] text-[#082B63]">
+                  <CardTitle className="max-w-4xl break-words text-2xl font-semibold tracking-[-0.03em] text-[#082B63] sm:text-3xl">
                     {question.title}
                   </CardTitle>
 
@@ -538,7 +538,7 @@ export function QuestionDetailView({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap justify-end gap-2">
+                <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
                   <Button
                     type="button"
                     variant="outline"
@@ -966,7 +966,7 @@ export function QuestionDetailView({
           </Card>
         </main>
 
-        <aside className="space-y-5">
+        <aside className="min-w-0 space-y-5">
           <Card className="cortex-enter cortex-delay-1 rounded-2xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
             <CardHeader className="border-b border-[#E9EEF5] px-5 py-5">
               <CardTitle className="text-lg font-semibold text-[#082B63]">

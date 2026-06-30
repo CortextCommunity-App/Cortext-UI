@@ -121,7 +121,7 @@ export default function RegisterPage() {
               <span className="text-[#1F2937]/35">/</span>
               <span>4</span>
             </div>
-            <h2 className="text-4xl font-black tracking-[-0.06em] text-[#082B63] sm:text-[2.8rem]">
+            <h2 className="text-3xl font-black tracking-[-0.06em] text-[#082B63] sm:text-[2.8rem]">
               {step === 1 && "Sign Up!"}
               {step === 2 && "Select Your Role"}
               {step === 3 && "OTP Verification!"}
@@ -306,7 +306,7 @@ export default function RegisterPage() {
                 {otpForm.formState.errors.otp.message}
               </p>
             ) : null}
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-col gap-2 min-[380px]:flex-row min-[380px]:items-center min-[380px]:justify-between">
               <button
                 type="button"
                 onClick={handleResend}
@@ -361,7 +361,7 @@ export default function RegisterPage() {
                   </div>
                   <div>
                     <p className="text-sm text-[#1F2937]/55">Email</p>
-                    <p className="mt-1 font-medium text-[#1F2937]">{form.email}</p>
+                    <p className="mt-1 break-all font-medium text-[#1F2937]">{form.email}</p>
                   </div>
                   <div>
                     <p className="text-sm text-[#1F2937]/55">Role</p>

@@ -176,7 +176,7 @@ export function AskQuestionForm({ currentUser }: AskQuestionFormProps) {
                 Ask Question
               </div>
               <div className="max-w-4xl space-y-2">
-                <CardTitle className="text-3xl font-semibold tracking-[-0.03em] text-[#082B63]">
+                <CardTitle className="text-2xl font-semibold tracking-[-0.03em] text-[#082B63] sm:text-3xl">
                   Create a Markdown Question
                 </CardTitle>
                 <p className="text-sm leading-7 text-[#1F2937]/70">

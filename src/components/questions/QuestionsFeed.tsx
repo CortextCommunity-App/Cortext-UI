@@ -159,13 +159,13 @@ export function QuestionsFeed({ currentUser }: QuestionsFeedProps) {
             </div>
             <div className="pointer-events-none absolute right-10 top-20 h-24 w-24 rounded-full bg-[#6FA8DC]/12 blur-2xl" />
 
-            <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-              <div className="space-y-3">
+            <div className="relative flex min-w-0 flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+              <div className="min-w-0 space-y-3">
                 <div className="inline-flex items-center rounded-xl bg-[#EAF2FF] px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]">
                   Student Home
                 </div>
                 <div>
-                  <h1 className="text-3xl font-semibold tracking-[-0.03em] text-[#082B63]">
+                  <h1 className="text-2xl font-semibold tracking-[-0.03em] text-[#082B63] sm:text-3xl">
                     Questions
                   </h1>
                   <p className="mt-2 max-w-3xl text-sm leading-7 text-[#1F2937]/72">
@@ -175,7 +175,7 @@ export function QuestionsFeed({ currentUser }: QuestionsFeedProps) {
                 </div>
               </div>
 
-              <div className="space-y-3 lg:min-w-[420px]">
+              <div className="min-w-0 space-y-3 lg:min-w-[420px]">
                 <div className="relative">
                   <MagnifyingGlass
                     size={18}
@@ -223,8 +223,8 @@ export function QuestionsFeed({ currentUser }: QuestionsFeedProps) {
           <PinnedAnnouncement />
         </div>
 
-        <div className="grid gap-5 xl:grid-cols-[1fr_340px]">
-          <main className="space-y-5">
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <main className="min-w-0 space-y-5">
             <Card className="cortex-enter cortex-delay-1 rounded-2xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
               <CardContent className="px-5 py-5">
                 <div id="topic-filters" className="space-y-4">
@@ -296,7 +296,7 @@ export function QuestionsFeed({ currentUser }: QuestionsFeedProps) {
             </div>
           </main>
 
-          <aside className="space-y-5">
+          <aside className="min-w-0 space-y-5">
             <div className="cortex-enter cortex-delay-2">
               <QuestionsRightPanel
                 topics={popularTopics}

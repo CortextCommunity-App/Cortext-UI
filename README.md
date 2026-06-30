@@ -1,226 +1,140 @@
 # Cortex Community
 
-Cortex Community is a student-first Q&A and learning community platform where students can ask questions, receive trusted answers, join lessons, complete coding challenges, join events and hackathons, and view achievements and certificates.
+Cortex Community is a student-first Q&A and learning community frontend. It lets students and instructors work through questions, answers, messages, leaderboard activity, profile achievements, and certificate previews using mock data while the future Spring Boot backend is still planned.
+
+## Main Purpose
+
+Build a polished frontend demo for a learning community where students can:
+
+- ask and answer technical questions
+- write Markdown questions and answers with code snippets
+- chat directly or in mock study groups
+- view reputation, badges, achievements, and certificates
+- browse future learning areas such as lessons, challenges, topics, and events
+
+The project is currently mock-only. Do not connect a backend unless that is explicitly requested.
 
 ## Tech Stack
 
-- Next.js App Router
-- TypeScript
-- Tailwind CSS
-- shadcn/ui
-- Phosphor Icons
-- NextAuth/Auth.js mock authentication
-- react-hook-form
-- Zod validation
-- jsPDF for certificate PDF generation
-- Future backend: Spring Boot API
-- Future database: PostgreSQL
+| Area | Current Choice |
+| --- | --- |
+| Framework | Next.js `16.2.7` App Router |
+| Language | TypeScript |
+| UI styling | Tailwind CSS 4, shadcn/ui-style primitives |
+| Icons | Phosphor Icons, limited Lucide usage in UI primitives |
+| Auth | NextAuth/Auth.js Credentials with mock users |
+| Forms | React Hook Form and Zod |
+| State | Zustand with `localStorage` persistence |
+| Markdown | `@uiw/react-md-editor` |
+| PDF | `jsPDF` direct drawing |
+| Toasts | Sileo |
+| Future backend | Spring Boot API |
+| Future database | PostgreSQL |
 
-## Route Flow
+## Main Features
 
-- `/` = public landing page
-- `/login` = login page
-- `/register` = registration page
-- `/forgot-password` = forgot password page
-- `/questions` = main student/instructor protected home
-- `/messages`
-- `/leaderboard`
-- `/video-lessons`
-- `/coding-challenges`
-- `/events`
-- `/profile`
-- `/settings`
-- `/certificates/[id]`
-- `/admin` = admin dashboard
+| Feature | Status | Notes |
+| --- | --- | --- |
+| Landing page | Complete | Public marketing page at `/` |
+| Auth pages | Complete | Login, register, forgot password with client validation |
+| Mock role auth | Complete | Student/instructor redirect to `/questions`; admin redirects to `/admin` |
+| Protected app shell | Complete | Sidebar, TopNavbar, mobile drawer, responsive content area |
+| Questions feed | Complete | Mock feed, filters, search, topic chips, right panel |
+| Ask question | Complete | `/questions/ask` uses Markdown editor and Zustand persistence |
+| Question detail | Partial | Detail, answers, answer editor, edit/delete/accept flows exist; final product polish remains |
+| Messages | Partial | Direct/group mock chat, attachments, group management; no WebSocket/backend |
+| Leaderboard | Complete for mock demo | Mock ranking with filters and public profile links |
+| Profile | Complete for MVP | User info, stats, tabs, badges, achievements |
+| Public user profiles | Complete for mock demo | Protected route at `/users/[username]` |
+| Certificates | Partial | Browser preview and `jsPDF` download work; PDF visual polish remains |
+| Notifications dropdown | Partial | TopNavbar dropdown and persisted read state; `/notifications` route is placeholder |
+| Topics, lessons, challenges, events | Planned/placeholder | Routes exist but use `RoutePlaceholder` |
+| Instructor tools | Planned/placeholder | Routes exist but use `RoutePlaceholder` |
+| Admin pages | Planned/placeholder | Admin-only routes exist but use `RoutePlaceholder` |
 
-## Role Flow
+See [docs/FEATURE_STATUS.md](docs/FEATURE_STATUS.md) for detailed feature status.
 
-- Student login success -> `/questions`
-- Instructor login success -> `/questions`
-- Admin login success -> `/admin`
-- Student and Instructor do not have dashboard
-- Admin is the only role with dashboard
-- Public registration must allow only Student and Instructor
-- Admin accounts will be manually seeded or created later
-
-## Mock Accounts
-
-- Student
-  - Email: `student@cortex.com`
-  - Password: `student123`
-  - Redirect: `/questions`
-- Instructor
-  - Email: `instructor@cortex.com`
-  - Password: `instructor123`
-  - Redirect: `/questions`
-- Admin
-  - Email: `admin@cortex.com`
-  - Password: `admin123`
-  - Redirect: `/admin`
-
-## Current Features
-
-- Public long-form landing page with DevConnect-inspired marketing layout
-- Full-screen split auth pages for login, register, and forgot password
-- Role-based mock authentication with NextAuth credentials
-- Protected AppShell with Sidebar, TopNavbar, and independent main-content scroll
-- Collapsible sidebar with icon-only collapsed mode and bottom logout
-- TopNavbar with current user avatar, name, role, and compact dropdown
-- Rich `/profile` page with student identity layout, stats, tabs, skills, and social links
-- Achievements tab with mock achievement data
-- Certificate route at `/certificates/[id]`
-- Certificate browser preview page
-- Frontend certificate PDF download generated with `jsPDF` direct drawing
-
-## Current Progress
-
-- Landing page is implemented and scrolls normally
-- Auth pages are implemented and use Zod plus react-hook-form
-- Mock user data is richer and role-aware
-- TopNavbar and profile page use logged-in mock user data
-- Protected content spacing uses dashboard-style width and about 20px shell padding
-- Profile page is good enough for MVP
-- Events and Hackathons exists as a placeholder learning route
-- Certificate preview exists, but PDF polish is not final
-
-## Current UI State
-
-### Sidebar
-
-Student and Instructor sidebar:
-
-- General
-  - Questions Feed
-  - Messages
-  - Leaderboard
-- Learning
-  - Video Lessons
-  - Coding Challenges
-  - Events & Hackathons
-- Bottom
-  - Logout only
-
-Notes:
-
-- Profile and Settings are not shown in the sidebar
-- Profile and Settings are accessed from the TopNavbar dropdown
-- Expanded sidebar shows icons plus labels
-- Collapsed sidebar shows icons only
-- Tooltip labels should appear in collapsed mode
-
-### TopNavbar
-
-- Search input
-- Notification icon
-- Theme icon
-- Current user avatar or image
-- Current user full name
-- Current user role
-- Dropdown menu:
-  - Profile
-  - Settings
-
-Note:
-
-- Logout currently stays in the sidebar bottom area, not in the TopNavbar dropdown
-
-### Profile Page
-
-Current student mock user:
-
-- Full name: `Pheng Mengheak`
-- Username: `mengheak_student`
-- Email: `student@cortex.com`
-- Role: `Student`
-- Profile image: `/Heak.png`
-- University: `Setec Institute`
-- Major: `Software Engineering`
-- Year: current mock data year
-- Department: `Information Technology`
-- Location: `Phnom Penh, Cambodia`
-- Learning focus: `Web Development, Databases, Cybersecurity`
-- Career goal: `Full-stack Developer Internship`
-- Skills: `JavaScript`, `Database`, `Spring Boot`, `Networking`, `Next.js`
-
-Profile header includes:
-
-- blue banner
-- profile image card
-- name, role, email, username
-- academic details
-- bio
-- current stack block
-- skills
-- social links
-
-Profile tabs:
-
-- Overview
-- My Questions
-- Saved Questions
-- Registered Events
-- Achievements
-
-Stats cards:
-
-- Questions Asked
-- Answers Given
-- Reputation
-- Badges Earned
-
-### Achievements and Certificates
-
-- Achievements tab uses mock data
-- Achievement types include coding challenge, hackathon, SQL practice, and badge achievement
-- Certificate route exists at `/certificates/[id]`
-- Certificate preview includes:
-  - recipient name
-  - profile image
-  - achievement details
-  - issued by
-  - issue date
-  - certificate ID
-- PDF export uses `jsPDF` direct drawing
-- `html2canvas` was intentionally avoided because of unsupported `lab()` and `oklch()` color parsing issues
-
-## Public Assets In Use
-
-- `/Heak.png`
-- `/next.svg`
-- `/spring.svg`
-- `/docker.svg`
-- `/person_stand-landingpage.png`
-- `/Spring_Boot.png`
-- `/Docker_Logo.png`
-
-## Known Issues
-
-- Downloaded certificate PDF still needs design polish to better match the browser preview
-- Browser preview and downloaded PDF are not visually identical yet
-- Questions Feed is still the next major product area and should become the real student/instructor home
-- Events and Hackathons is still a placeholder route
-
-## Next Steps
-
-1. Build the real `/questions` page as the student and instructor home
-2. Add Ask Question flow or modal
-3. Add question detail page with answers
-4. Add upvote, downvote, and bookmark flows
-5. Improve Video Lessons page
-6. Improve Coding Challenges page
-7. Expand Events and Hackathons
-8. Return to certificate PDF polish later
-
-## Install and Run
+## Local Setup
 
 ```bash
 npm install
 npm run dev
 ```
 
-Useful checks:
+The app typically runs at `http://localhost:3000`.
 
-```bash
-npx tsc --noEmit
-npm run lint
-```
+## Available Scripts
+
+| Script | Purpose |
+| --- | --- |
+| `npm run dev` | Start Next.js dev server |
+| `npm run build` | Create production build |
+| `npm run start` | Start production server after build |
+| `npm run lint` | Run ESLint |
+| `npx tsc --noEmit` | Type-check the project |
+
+`npm run build` may need network access because `next/font` fetches Google Fonts.
+
+## Mock Accounts
+
+| Role | Email | Password | Redirect |
+| --- | --- | --- | --- |
+| Student | `student@cortex.com` | `student123` | `/questions` |
+| Instructor | `instructor@cortex.com` | `instructor123` | `/questions` |
+| Admin | `admin@cortex.com` | `admin123` | `/admin` |
+
+Do not re-add visible demo credential cards to the login UI unless explicitly requested.
+
+## Project Structure
+
+| Path | Purpose |
+| --- | --- |
+| `src/app` | Next.js App Router routes and route groups |
+| `src/app/(public)` | Public landing page |
+| `src/app/(auth)` | Login, register, forgot-password pages |
+| `src/app/(protected)` | Authenticated community, instructor, and admin routes |
+| `src/components` | Shared UI, layout, feature components |
+| `src/components/layout` | `AppShell`, `TopNavbar`, notifications dropdown |
+| `src/components/sidebar` | Role-based sidebar navigation |
+| `src/components/questions` | Question feed, cards, detail, editor, ask/edit flows |
+| `src/components/messages` | Mock chat workspace and group dialog |
+| `src/components/profile` | Profile cards, tabs, achievements, badge UI |
+| `src/components/users` | User avatar and public profile page |
+| `src/components/certificates` | Certificate preview and PDF export |
+| `src/lib` | Mock data helpers, auth helpers, leaderboard/user utilities |
+| `src/data` | Mock messages, notifications, badges, compatibility mock users |
+| `src/store` | Zustand stores for questions, messages, notifications, reputation |
+| `src/services` | Client auth service wrapper |
+| `src/types` | Shared TypeScript types and NextAuth augmentation |
+| `src/proxy.ts` | Cookie-based route protection proxy |
+| `public` | Logo, avatar, and landing/profile assets |
+| `docs` | Project context documentation for humans and AI agents |
+
+There is currently no `src/hooks` directory.
+
+## Current Development Status
+
+The frontend demo is usable with mock data. The strongest implemented flows are auth, protected layout, questions, messages, profile, leaderboard, public user profiles, notifications dropdown, and certificate preview. Many navigation destinations exist intentionally as placeholders for future work.
+
+Backend integration, WebSocket chat, database persistence, real admin management, real instructor workflows, and production deployment are not implemented.
+
+## Documentation
+
+- [AGENTS.md](AGENTS.md): required workflow and rules for AI coding agents
+- [PROJECT_NOTES.md](PROJECT_NOTES.md): short working memory for current development
+- [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md): full product and architecture context
+- [docs/ROUTE_MAP.md](docs/ROUTE_MAP.md): current route list and status
+- [docs/FEATURE_STATUS.md](docs/FEATURE_STATUS.md): feature-by-feature implementation status
+- [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md): colors, layout, components, responsive rules
+- [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md): prioritized roadmap
+
+## Important Constraints
+
+- Do not rebuild the project from scratch.
+- Do not change routes or auth behavior without approval.
+- Do not connect Spring Boot or PostgreSQL yet.
+- Do not replace mock data yet.
+- Do not reintroduce `html2canvas` certificate export.
+- Preserve Cortex Community branding and visual identity.
+- Keep Profile and Settings in the TopNavbar dropdown, not the sidebar.
+- Update documentation after meaningful feature or architecture changes.

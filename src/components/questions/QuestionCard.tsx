@@ -49,8 +49,8 @@ export function QuestionCard({ question, onToggleSaved }: QuestionCardProps) {
       />
       <CardContent className="px-5 py-5">
         <div className="flex flex-col gap-5">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 space-y-3">
               <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#1F2937]/55">
                 <span className="inline-flex items-center rounded-xl bg-[#F8FAFC] px-3 py-1 text-[#082B63]">
                   {question.course}
@@ -76,7 +76,7 @@ export function QuestionCard({ question, onToggleSaved }: QuestionCardProps) {
               </div>
 
               <div>
-                <h3 className="text-xl font-semibold leading-snug text-[#082B63] transition group-hover:text-[#0B3F8C]">
+                <h3 className="break-words text-lg font-semibold leading-snug text-[#082B63] transition group-hover:text-[#0B3F8C] sm:text-xl">
                   <Link
                     href={`/questions/${question.id}`}
                     className="inline-flex transition-transform duration-200 ease-out hover:translate-x-0.5 hover:underline motion-reduce:transition-none"
@@ -95,7 +95,7 @@ export function QuestionCard({ question, onToggleSaved }: QuestionCardProps) {
               variant="outline"
               size="icon"
               onClick={() => onToggleSaved(question.id)}
-              className="h-10 w-10 rounded-xl border-[#E9EEF5] bg-white text-[#082B63] hover:border-[#F5A24A]/40 hover:bg-[#FFF8F0]"
+              className="h-10 w-10 shrink-0 rounded-xl border-[#E9EEF5] bg-white text-[#082B63] hover:border-[#F5A24A]/40 hover:bg-[#FFF8F0]"
               aria-label={question.isSaved ? "Remove bookmark" : "Save question"}
             >
               <BookmarkSimple
@@ -170,7 +170,7 @@ export function QuestionCard({ question, onToggleSaved }: QuestionCardProps) {
 
             <Button
               asChild
-              className="h-10 rounded-xl border border-[#E9EEF5] bg-white px-4 text-[#082B63] hover:bg-[#EAF2FF]"
+              className="h-10 w-full rounded-xl border border-[#E9EEF5] bg-white px-4 text-[#082B63] hover:bg-[#EAF2FF] sm:w-auto"
             >
               <Link href={`/questions/${question.id}`}>View Discussion</Link>
             </Button>

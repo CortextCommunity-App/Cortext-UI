@@ -259,7 +259,8 @@ export function NotificationsDropdown({ userId }: NotificationsDropdownProps) {
 
       <DropdownMenuContent
         align="end"
-        className="w-[22rem] rounded-[24px] border-[#E2EBF7] bg-white p-0 shadow-[0_22px_52px_rgba(8,43,99,0.14)] sm:w-[26rem]"
+        sideOffset={8}
+        className="w-[calc(100vw-1rem)] max-w-[22rem] rounded-[24px] border-[#E2EBF7] bg-white p-0 shadow-[0_22px_52px_rgba(8,43,99,0.14)] sm:max-w-[26rem] sm:w-[26rem]"
       >
         <div className="border-b border-[#E9EEF5] px-4 py-4">
           <div className="flex items-start justify-between gap-3">

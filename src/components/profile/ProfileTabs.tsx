@@ -115,28 +115,30 @@ export function ProfileTabs({ data }: ProfileTabsProps) {
 
   return (
     <div className="space-y-5">
-      <div className="inline-flex flex-wrap gap-3 rounded-2xl border border-[#E9EEF5] bg-[#F8FAFC] p-2">
-        {tabOptions.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
+      <div className="scrollbar-hide overflow-x-auto rounded-2xl border border-[#E9EEF5] bg-[#F8FAFC] p-2">
+        <div className="flex min-w-max gap-2 sm:min-w-0 sm:flex-wrap">
+          {tabOptions.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
 
-          return (
-            <Button
-              key={tab.id}
-              type="button"
-              variant={isActive ? "default" : "outline"}
-              onClick={() => setActiveTab(tab.id)}
-              className={
-                isActive
-                  ? "h-11 rounded-xl bg-[#0B3F8C] px-4 text-white shadow-sm hover:bg-[#082B63]"
-                  : "h-11 rounded-xl border-[#E9EEF5] bg-white px-4 text-[#082B63] hover:bg-[#E9EEF5]/60"
-              }
-            >
-              <Icon size={18} />
-              <span>{tab.label}</span>
-            </Button>
-          );
-        })}
+            return (
+              <Button
+                key={tab.id}
+                type="button"
+                variant={isActive ? "default" : "outline"}
+                onClick={() => setActiveTab(tab.id)}
+                className={
+                  isActive
+                    ? "h-10 shrink-0 rounded-xl bg-[#0B3F8C] px-3 text-white shadow-sm hover:bg-[#082B63] sm:h-11 sm:px-4"
+                    : "h-10 shrink-0 rounded-xl border-[#E9EEF5] bg-white px-3 text-[#082B63] hover:bg-[#E9EEF5]/60 sm:h-11 sm:px-4"
+                }
+              >
+                <Icon size={18} />
+                <span>{tab.label}</span>
+              </Button>
+            );
+          })}
+        </div>
       </div>
 
       {activeTab === "overview" ? (

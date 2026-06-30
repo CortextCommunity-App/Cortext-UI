@@ -1030,12 +1030,12 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
         <span className="text-xs font-medium text-[#082B63]/70">Learner chat</span>
       </div>
 
-      <Card className="cortex-enter relative flex h-full min-h-0 w-full overflow-hidden rounded-[32px] border border-[#D7E4F5] bg-[linear-gradient(180deg,#FFFFFF_0%,#F9FBFE_100%)] py-0 shadow-[0_20px_50px_rgba(8,43,99,0.07)] ring-0">
+      <Card className="cortex-enter relative flex h-full min-h-0 w-full overflow-hidden rounded-[24px] border border-[#D7E4F5] bg-[linear-gradient(180deg,#FFFFFF_0%,#F9FBFE_100%)] py-0 shadow-[0_20px_50px_rgba(8,43,99,0.07)] ring-0 sm:rounded-[32px]">
         <CardContent className="relative flex h-full min-h-0 w-full p-0">
-          <div className="grid h-full min-h-0 w-full lg:grid-cols-[368px_minmax(0,1fr)]">
+          <div className="grid h-full min-h-0 w-full min-w-0 lg:grid-cols-[minmax(320px,368px)_minmax(0,1fr)]">
             <section
               className={cn(
-                "h-full min-h-0 flex-col overflow-hidden border-r border-[#E6EEF8] bg-[linear-gradient(180deg,#FFFFFF_0%,#FBFDFF_100%)]",
+                "h-full min-h-0 min-w-0 flex-col overflow-hidden border-r border-[#E6EEF8] bg-[linear-gradient(180deg,#FFFFFF_0%,#FBFDFF_100%)]",
                 showMobileChat ? "hidden lg:flex" : "flex",
               )}
             >
@@ -1228,13 +1228,13 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
 
             <section
               className={cn(
-                "relative h-full min-h-0 flex-col overflow-hidden bg-[linear-gradient(180deg,#FFFFFF_0%,#F8FBFF_100%)]",
+                "relative h-full min-h-0 min-w-0 flex-col overflow-hidden bg-[linear-gradient(180deg,#FFFFFF_0%,#F8FBFF_100%)]",
                 showMobileChat ? "flex" : "hidden lg:flex",
               )}
             >
               {selectedConversation ? (
                 <>
-                  <div className="shrink-0 border-b border-[#E9EEF5] bg-white/94 px-5 py-4 backdrop-blur-sm">
+                  <div className="shrink-0 border-b border-[#E9EEF5] bg-white/94 px-3 py-3 backdrop-blur-sm sm:px-5 sm:py-4">
                     <div className="flex items-start gap-3">
                       <div className="lg:hidden">
                         <Button
@@ -1515,7 +1515,7 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
                     )}
                   </div>
 
-                  <div className="shrink-0 border-t border-[#E8EEF6] bg-[#FCFDFE] px-4 py-3 backdrop-blur-sm sm:px-5">
+                  <div className="shrink-0 border-t border-[#E8EEF6] bg-[#FCFDFE] px-2.5 py-3 backdrop-blur-sm sm:px-5">
                     <label htmlFor="message-composer" className="sr-only">
                       Write a message
                     </label>

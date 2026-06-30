@@ -7,6 +7,7 @@ import {
   CaretLeft,
   CaretRight,
   SignOut,
+  X,
 } from "@phosphor-icons/react";
 import { sileo } from "sileo";
 import { cn } from "@/lib/utils";
@@ -40,10 +41,19 @@ type SidebarProps = {
   role: UserRole;
   userId?: string;
   collapsed: boolean;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
   onToggleCollapse: () => void;
 };
 
-export function Sidebar({ role, userId, collapsed, onToggleCollapse }: SidebarProps) {
+export function Sidebar({
+  role,
+  userId,
+  collapsed,
+  mobileOpen = false,
+  onCloseMobile,
+  onToggleCollapse,
+}: SidebarProps) {
   const router = useRouter();
   const [logoutOpen, setLogoutOpen] = useState(false);
   const hasHydrated = useMessageStore((state) => state.hasHydrated);
@@ -53,7 +63,23 @@ export function Sidebar({ role, userId, collapsed, onToggleCollapse }: SidebarPr
     useMessageStore.persist.rehydrate();
   }, []);
 
+  useEffect(() => {
+    if (!mobileOpen) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onCloseMobile?.();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mobileOpen, onCloseMobile]);
+
   const totalUnread = userId ? getTotalUnreadCount(userId) : 0;
+  const effectiveCollapsed = collapsed && !mobileOpen;
   const menuSections = useMemo(
     () =>
       getNavigationByRole(role).map((section) => ({
@@ -104,9 +130,13 @@ export function Sidebar({ role, userId, collapsed, onToggleCollapse }: SidebarPr
 
   return (
     <aside
+      role={mobileOpen ? "dialog" : undefined}
+      aria-modal={mobileOpen ? true : undefined}
+      aria-label="Primary navigation"
       className={cn(
-        "fixed left-0 top-0 z-40 flex h-screen flex-col border-r border-[var(--color-light-gray)] bg-white transition-all duration-300",
-        collapsed ? "w-[88px]" : "w-[288px]",
+        "fixed left-0 top-0 z-50 flex h-dvh w-[288px] max-w-[calc(100vw-2rem)] flex-col border-r border-[var(--color-light-gray)] bg-white shadow-2xl transition-all duration-300 lg:z-40 lg:max-w-none lg:shadow-none",
+        mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
+        effectiveCollapsed ? "lg:w-[88px]" : "lg:w-[288px]",
       )}
     >
       <Button
@@ -115,25 +145,36 @@ export function Sidebar({ role, userId, collapsed, onToggleCollapse }: SidebarPr
         size="icon"
         aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         onClick={onToggleCollapse}
-        className="absolute -right-5 top-10 z-50 rounded-full border-[var(--color-light-gray)] bg-white text-[var(--color-primary-blue)] shadow-sm hover:bg-[var(--color-light-gray)] hover:text-[var(--color-primary-blue)]"
+        className="absolute -right-5 top-10 z-50 hidden rounded-full border-[var(--color-light-gray)] bg-white text-[var(--color-primary-blue)] shadow-sm hover:bg-[var(--color-light-gray)] hover:text-[var(--color-primary-blue)] lg:inline-flex"
       >
         {collapsed ? <CaretRight size={18} weight="bold" /> : <CaretLeft size={18} weight="bold" />}
       </Button>
 
-      <div className={cn("shrink-0", collapsed ? "px-4 py-6" : "px-6 py-5")}>
-        <div className={cn("flex", collapsed ? "justify-center" : "justify-start")}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label="Close sidebar"
+        onClick={onCloseMobile}
+        className="absolute right-4 top-4 z-50 h-10 w-10 rounded-full text-[#082B63] hover:bg-[#E9EEF5]/70 lg:hidden"
+      >
+        <X size={20} />
+      </Button>
+
+      <div className={cn("shrink-0", effectiveCollapsed ? "lg:px-4 lg:py-6 px-6 py-5" : "px-6 py-5")}>
+        <div className={cn("flex", effectiveCollapsed ? "lg:justify-center justify-start" : "justify-start")}>
           <CortexLogo
             size="md"
-            variant={collapsed ? "icon" : "full"}
-            className={cn(collapsed ? "mx-auto" : "max-w-[117px]")}
+            variant={effectiveCollapsed ? "icon" : "full"}
+            className={cn(effectiveCollapsed ? "lg:mx-auto" : "max-w-[117px]", "max-lg:max-w-[117px]")}
           />
         </div>
       </div>
 
-      <ScrollArea className={cn("flex-1 pb-6", collapsed ? "px-3" : "px-4")}>
+      <ScrollArea className={cn("flex-1 pb-6", effectiveCollapsed ? "lg:px-3 px-4" : "px-4")}>
         <nav className="space-y-0">
           {menuSections.map((section) => (
-            <SidebarSection key={section.title} title={section.title} collapsed={collapsed}>
+            <SidebarSection key={section.title} title={section.title} collapsed={effectiveCollapsed}>
               {section.items.map((item) => (
                 <SidebarItem
                   key={item.href}
@@ -141,7 +182,8 @@ export function Sidebar({ role, userId, collapsed, onToggleCollapse }: SidebarPr
                   label={item.label}
                   href={item.href}
                   badge={item.badge}
-                  collapsed={collapsed}
+                  collapsed={effectiveCollapsed}
+                  onNavigate={onCloseMobile}
                 />
               ))}
             </SidebarSection>
@@ -160,15 +202,15 @@ export function Sidebar({ role, userId, collapsed, onToggleCollapse }: SidebarPr
                     variant="ghost"
                     className={cn(
                       "flex h-auto w-full rounded-xl py-3 text-sm font-semibold text-[#F58220] transition hover:bg-[#F58220]/10 hover:text-[#F58220]",
-                      collapsed ? "justify-center px-0" : "items-center justify-start gap-3 px-4",
+                      effectiveCollapsed ? "lg:justify-center lg:px-0 items-center justify-start gap-3 px-4" : "items-center justify-start gap-3 px-4",
                     )}
                   >
                     <SignOut size={20} />
-                    {collapsed ? <span className="sr-only">Logout</span> : <span>Logout</span>}
+                    {effectiveCollapsed ? <span className="lg:sr-only">Logout</span> : <span>Logout</span>}
                   </Button>
                 </AlertDialogTrigger>
               </TooltipTrigger>
-              {collapsed ? (
+              {effectiveCollapsed ? (
                 <TooltipContent side="right" align="center">
                   Logout
                 </TooltipContent>

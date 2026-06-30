@@ -19,6 +19,7 @@ type SidebarItemProps = {
   href: string;
   badge?: string;
   collapsed?: boolean;
+  onNavigate?: () => void;
 };
 
 export function SidebarItem({
@@ -27,6 +28,7 @@ export function SidebarItem({
   href,
   badge,
   collapsed = false,
+  onNavigate,
 }: SidebarItemProps) {
   const pathname = usePathname();
   const active = pathname === href || pathname.startsWith(`${href}/`);
@@ -34,8 +36,9 @@ export function SidebarItem({
   const item = (
     <Link
       href={href}
+      onClick={onNavigate}
       className={cn(
-        "relative flex items-center rounded-2xl py-3 text-sm font-medium transition-all duration-200",
+        "relative flex min-w-0 items-center rounded-2xl py-3 text-sm font-medium transition-all duration-200",
         collapsed ? "justify-center px-0" : "gap-3 px-4",
         active
           ? "bg-[var(--color-light-gray)] text-[var(--color-primary-blue)]"
@@ -44,7 +47,7 @@ export function SidebarItem({
       aria-current={active ? "page" : undefined}
     >
       <Icon size={22} weight={active ? "fill" : "regular"} />
-      {collapsed ? <span className="sr-only">{label}</span> : <span className="flex-1">{label}</span>}
+      {collapsed ? <span className="sr-only">{label}</span> : <span className="min-w-0 flex-1 truncate">{label}</span>}
       {badge ? (
         <Badge
           variant={active ? "secondary" : "outline"}

@@ -24,13 +24,13 @@ export function Footer() {
   return (
     <footer className="relative overflow-hidden bg-[#082B63] text-white">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#F58220] to-transparent" />
-      <div className="pointer-events-none absolute left-1/2 top-0 h-24 w-[32rem] -translate-x-1/2 bg-[radial-gradient(circle,rgba(11,63,140,0.4),transparent_70%)] blur-3xl" />
+      <div className="pointer-events-none absolute left-1/2 top-0 h-24 w-[min(32rem,90vw)] -translate-x-1/2 bg-[radial-gradient(circle,rgba(11,63,140,0.4),transparent_70%)] blur-3xl" />
 
-      <div className="mx-auto max-w-7xl px-6 py-16">
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
         <div className="grid gap-10 lg:grid-cols-[1.3fr_0.7fr_0.7fr_0.6fr_1fr]">
           <div className="max-w-sm">
             <CortexLogo theme="light" size="sm" />
-            <h2 className="mt-4 text-3xl font-black tracking-[-0.03em] text-white">
+            <h2 className="mt-4 text-2xl font-black tracking-[-0.03em] text-white sm:text-3xl">
               Learn in public with a student-first community.
             </h2>
             <p className="mt-4 text-sm leading-7 text-white/70">
@@ -101,7 +101,7 @@ export function Footer() {
               <input
                 type="email"
                 placeholder="Enter your email"
-                className="h-11 rounded-xl border border-white/10 bg-white/8 px-4 text-sm text-white placeholder:text-white/45 focus:border-[#F58220] focus:outline-none"
+                className="h-11 min-w-0 rounded-xl border border-white/10 bg-white/8 px-4 text-sm text-white placeholder:text-white/45 focus:border-[#F58220] focus:outline-none"
               />
               <button
                 type="button"

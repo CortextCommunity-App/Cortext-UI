@@ -98,6 +98,18 @@
   box-sizing: border-box;
 }
 
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+pre,
+code {
+  overflow-wrap: anywhere;
+}
+
 html {
   min-height: 100%;
   scroll-behavior: smooth;
@@ -146,10 +158,14 @@ button {
 }
 
 .cortex-md-editor {
+  width: 100%;
+  min-width: 0;
   background: #ffffff;
 }
 
 .cortex-md-editor .w-md-editor {
+  width: 100% !important;
+  min-width: 0;
   background-color: var(--color-page-background);
   color: var(--color-dark-text);
   border: 0;
@@ -157,6 +173,7 @@ button {
 }
 
 .cortex-md-editor .w-md-editor-toolbar {
+  overflow-x: auto;
   min-height: 50px;
   padding: 10px 12px;
   border-bottom: 1px solid var(--color-light-gray);
@@ -183,6 +200,7 @@ button {
 
 .cortex-md-editor .w-md-editor-content,
 .cortex-md-editor .w-md-editor-text {
+  min-width: 0;
   background: var(--color-page-background);
 }
 
@@ -196,6 +214,7 @@ button {
 .cortex-md-editor .w-md-editor-text-pre > code,
 .cortex-md-editor .w-md-editor-preview,
 .cortex-md-editor .wmde-markdown {
+  max-width: 100%;
   padding: 18px;
   font-size: 0.95rem;
   line-height: 1.75rem;
@@ -221,10 +240,18 @@ button {
 }
 
 .cortex-markdown-preview .wmde-markdown {
+  min-width: 0;
   background: transparent !important;
   color: var(--color-dark-text) !important;
   font-size: 0.95rem;
   line-height: 1.85rem;
+  overflow-wrap: break-word;
+}
+
+.cortex-markdown-preview .wmde-markdown table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .cortex-markdown-preview .wmde-markdown > :first-child {
@@ -249,6 +276,7 @@ button {
 }
 
 .cortex-markdown-preview .wmde-markdown pre {
+  max-width: 100%;
   overflow-x: auto;
   border: 1px solid rgba(30, 115, 190, 0.14);
   border-radius: 1rem;
@@ -357,8 +385,29 @@ button {
 }
 
 [data-sileo-viewport] {
-  --sileo-width: 372px;
+  --sileo-width: min(372px, calc(100vw - 24px));
   z-index: 120;
+}
+
+@media (max-width: 640px) {
+  .cortex-md-editor .w-md-editor-toolbar {
+    padding: 8px;
+  }
+
+  .cortex-md-editor .w-md-editor-text {
+    min-height: 220px;
+  }
+
+  .cortex-md-editor .w-md-editor-text textarea,
+  .cortex-md-editor .w-md-editor-text-input,
+  .cortex-md-editor .w-md-editor-text-pre,
+  .cortex-md-editor .w-md-editor-text-pre > code,
+  .cortex-md-editor .w-md-editor-preview,
+  .cortex-md-editor .wmde-markdown {
+    padding: 14px;
+    font-size: 0.875rem;
+    line-height: 1.65rem;
+  }
 }
 
 [data-sileo-toast] {
