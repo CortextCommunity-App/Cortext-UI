@@ -38,9 +38,7 @@ Status meanings:
 | `/bookmarks` | Authenticated | Bookmarks page placeholder | Planned | `src/app/(protected)/bookmarks/page.tsx` |
 | `/settings` | Authenticated | Settings page placeholder | Planned | `src/app/(protected)/settings/page.tsx` |
 | `/topics` | Authenticated | Topics page placeholder | Planned | `src/app/(protected)/topics/page.tsx` |
-| `/video-lessons` | Authenticated | Video lessons placeholder | Planned | `src/app/(protected)/video-lessons/page.tsx` |
-| `/coding-challenges` | Authenticated | Coding challenges placeholder | Planned | `src/app/(protected)/coding-challenges/page.tsx` |
-| `/events` | Authenticated | Events and hackathons placeholder | Planned | `src/app/(protected)/events/page.tsx` |
+| `/events` | Authenticated | Events and hackathons calendar page | Complete | `src/app/(protected)/events/page.tsx`, `src/components/events/*` |
 
 ## Instructor Routes
 
@@ -63,8 +61,6 @@ Note: these routes are visible in instructor navigation but currently use `Route
 | `/admin/analytics` | Admin only | Analytics placeholder | Planned | `src/app/(protected)/(admin)/admin/analytics/page.tsx` |
 | `/admin/feedback` | Admin only | Feedback and polls placeholder | Planned | `src/app/(protected)/(admin)/admin/feedback/page.tsx` |
 | `/admin/announcements` | Admin only | Admin announcements placeholder | Planned | `src/app/(protected)/(admin)/admin/announcements/page.tsx` |
-| `/admin/video-lessons` | Admin only | Video lesson management placeholder | Planned | `src/app/(protected)/(admin)/admin/video-lessons/page.tsx` |
-| `/admin/coding-challenges` | Admin only | Coding challenge management placeholder | Planned | `src/app/(protected)/(admin)/admin/coding-challenges/page.tsx` |
 
 Admin access is enforced by `src/app/(protected)/(admin)/layout.tsx`.
 

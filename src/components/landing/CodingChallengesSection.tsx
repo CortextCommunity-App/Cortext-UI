@@ -44,7 +44,7 @@ export function CodingChallengesSection() {
             asChild
             className="mt-8 rounded-xl bg-[#0B3F8C] px-6 py-3 font-semibold !text-white hover:bg-[#082B63] hover:!text-white"
           >
-            <Link href="/coding-challenges">Explore Challenges</Link>
+            <Link href="/register">Explore Challenges</Link>
           </Button>
         </div>
       </div>

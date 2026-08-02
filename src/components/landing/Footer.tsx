@@ -9,8 +9,7 @@ const platformLinks = [
 ];
 
 const learningLinks = [
-  { label: "Video Lessons", href: "/video-lessons" },
-  { label: "Coding Challenges", href: "/coding-challenges" },
+  { label: "Events & Hackathons", href: "/events" },
   { label: "Badges", href: "#badges" },
   { label: "Reputation", href: "#reputation" },
 ];

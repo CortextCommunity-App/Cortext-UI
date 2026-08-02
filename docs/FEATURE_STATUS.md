@@ -36,9 +36,7 @@ Status meanings:
 | Bookmarks page | Authenticated | Planned | Placeholder only | Saved-question list and actions | `/bookmarks` | `src/app/(protected)/bookmarks/page.tsx` |
 | Settings page | Authenticated | Planned | Placeholder only | Account/preferences/notification settings | `/settings` | `src/app/(protected)/settings/page.tsx` |
 | Topics | Authenticated | Planned | Placeholder only | Topic search, cards, follow/unfollow, topic detail | `/topics` | `src/app/(protected)/topics/page.tsx` |
-| Video lessons | Authenticated | Planned | Placeholder only | Lesson list/player/progress | `/video-lessons` | `src/app/(protected)/video-lessons/page.tsx` |
-| Coding challenges | Authenticated | Planned | Placeholder only | Challenge list/detail/editor/results | `/coding-challenges` | `src/app/(protected)/coding-challenges/page.tsx` |
-| Events and hackathons | Authenticated | Planned | Placeholder only | Event list/detail/registration modal | `/events` | `src/app/(protected)/events/page.tsx` |
+| Events and hackathons | Authenticated | Complete | Full monthly calendar grid using FullCalendar with custom event creation form dialog, local store persistence, and search/filtering | None | `/events` | `src/app/(protected)/events/page.tsx`, `src/components/events/*` |
 | Instructor assignments | Instructor | Planned | Placeholder only | Assignment management | `/instructor/assignments` | `src/app/(protected)/instructor/assignments/page.tsx` |
 | Instructor announcements | Instructor | Planned | Placeholder only | Announcement create/list | `/instructor/announcements` | `src/app/(protected)/instructor/announcements/page.tsx` |
 | Instructor ratings | Instructor | Planned | Placeholder only | Ratings/feedback view | `/instructor/ratings` | `src/app/(protected)/instructor/ratings/page.tsx` |
@@ -49,7 +47,5 @@ Status meanings:
 | Admin analytics | Admin | Planned | Placeholder only | Charts/KPIs | `/admin/analytics` | `src/app/(protected)/(admin)/admin/analytics/page.tsx` |
 | Admin feedback/polls | Admin | Planned | Placeholder only | Polls/feedback lists | `/admin/feedback` | `src/app/(protected)/(admin)/admin/feedback/page.tsx` |
 | Admin announcements | Admin | Planned | Placeholder only | Announcements management | `/admin/announcements` | `src/app/(protected)/(admin)/admin/announcements/page.tsx` |
-| Admin video lesson management | Admin | Planned | Placeholder only | Lesson CRUD | `/admin/video-lessons` | `src/app/(protected)/(admin)/admin/video-lessons/page.tsx` |
-| Admin coding challenge management | Admin | Planned | Placeholder only | Challenge CRUD | `/admin/coding-challenges` | `src/app/(protected)/(admin)/admin/coding-challenges/page.tsx` |
 | Backend integration | All | Missing | TODO comments and planned response shapes only | Spring Boot API, PostgreSQL, auth token flow | N/A | Future backend repo/API |
 | WebSocket realtime | Authenticated | Missing | Not implemented | Messages, notifications, typing, presence | `/messages` | Future backend/WebSocket |

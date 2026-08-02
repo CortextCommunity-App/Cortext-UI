@@ -6,7 +6,6 @@ import {
   ChatCircleDots,
   ChatsCircle,
   ClipboardText,
-  Code,
   Folders,
   Megaphone,
   ShieldCheck,
@@ -14,7 +13,6 @@ import {
   Star,
   Trophy,
   UserGear,
-  VideoCamera,
 } from "@phosphor-icons/react";
 import type { UserRole } from "@/types/auth";
 
@@ -42,8 +40,6 @@ export const studentNavigation: NavigationSection[] = [
   {
     title: "Learning",
     items: [
-      { label: "Video Lessons", href: "/video-lessons", icon: VideoCamera },
-      { label: "Coding Challenges", href: "/coding-challenges", icon: Code },
       { label: "Events & Hackathons", href: "/events", icon: CalendarBlank },
     ],
   },
@@ -61,8 +57,6 @@ export const instructorNavigation: NavigationSection[] = [
   {
     title: "Learning",
     items: [
-      { label: "Video Lessons", href: "/video-lessons", icon: VideoCamera },
-      { label: "Coding Challenges", href: "/coding-challenges", icon: Code },
       { label: "Events & Hackathons", href: "/events", icon: CalendarBlank },
     ],
   },
@@ -107,16 +101,6 @@ export const adminNavigation: NavigationSection[] = [
         label: "Announcements",
         href: "/admin/announcements",
         icon: Megaphone,
-      },
-      {
-        label: "Video Lessons Management",
-        href: "/admin/video-lessons",
-        icon: VideoCamera,
-      },
-      {
-        label: "Coding Challenges Management",
-        href: "/admin/coding-challenges",
-        icon: Code,
       },
     ],
   },

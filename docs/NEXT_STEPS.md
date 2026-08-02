@@ -22,10 +22,8 @@ Prioritized roadmap for Cortex Community.
 | 3 | Bookmarks page backed by saved questions | `/bookmarks` |
 | 4 | Full notifications page | `/notifications` |
 | 5 | Settings page for profile/preferences/notification toggles | `/settings` |
-| 6 | Video lessons mock page with lesson cards and player layout | `/video-lessons` |
-| 7 | Coding challenges mock page with challenge list/detail/editor/results | `/coding-challenges` |
-| 8 | Events and hackathons page with cards and registration modal | `/events` |
-| 9 | Improve profile edit flow once backend direction is clear | `/profile` |
+| 6 | (Completed) Events and hackathons calendar page | `/events` |
+| 7 | Improve profile edit flow once backend direction is clear | `/profile` |
 
 ## 3. Instructor Features
 
@@ -48,8 +46,6 @@ Prioritized roadmap for Cortex Community.
 | 5 | Analytics charts with responsive containers | `/admin/analytics` |
 | 6 | Feedback and polls mock management | `/admin/feedback` |
 | 7 | Announcement management | `/admin/announcements` |
-| 8 | Video lesson management | `/admin/video-lessons` |
-| 9 | Coding challenge management | `/admin/coding-challenges` |
 
 ## 5. Backend Integration
 

@@ -32,9 +32,11 @@ export default function RootLayout({
       lang="en"
       data-scroll-behavior="smooth"
       className={cn("h-full", "font-sans", geist.variable)}
+      suppressHydrationWarning
     >
       <body
         className={`${plusJakartaSans.variable} min-h-screen bg-white antialiased`}
+        suppressHydrationWarning
       >
         <SileoProvider />
         {children}

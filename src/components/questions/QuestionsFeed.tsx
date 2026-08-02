@@ -20,7 +20,6 @@ import {
   questionTopics,
   topContributors,
 } from "@/lib/mock-questions";
-import { PinnedAnnouncement } from "@/components/questions/PinnedAnnouncement";
 import { QuestionCard } from "@/components/questions/QuestionCard";
 import { QuestionFilters } from "@/components/questions/QuestionFilters";
 import { QuestionsRightPanel } from "@/components/questions/QuestionsRightPanel";
@@ -219,21 +218,11 @@ export function QuestionsFeed({ currentUser }: QuestionsFeedProps) {
           </CardContent>
         </Card>
 
-        <div className="cortex-enter-soft cortex-delay-1">
-          <PinnedAnnouncement />
-        </div>
-
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <main className="min-w-0 space-y-5">
+          <main className="min-w-0 space-y-4">
             <Card className="cortex-enter cortex-delay-1 rounded-2xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
               <CardContent className="px-5 py-5">
-                <div id="topic-filters" className="space-y-4">
-                  <div className="space-y-1">
-                    <h2 className="text-lg font-semibold text-[#082B63]">Explore Questions</h2>
-                    <p className="text-sm text-[#1F2937]/68">
-                      Switch tabs, filter by topics, and find the right discussion faster.
-                    </p>
-                  </div>
+                <div id="topic-filters">
                   <QuestionFilters
                     activeTab={activeTab}
                     onTabChange={setActiveTab}

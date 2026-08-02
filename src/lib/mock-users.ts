@@ -216,7 +216,7 @@ export const mockUsers: MockUser[] = [
     fullName: "Rina Database",
     username: "rina_database",
     email: "instructor.database@cortex.com",
-    password: "password",
+    password: "heak1122",
     role: "instructor",
     title: "Database & DevOps Instructor",
     bio: "Instructor who helps students understand SQL, schema design, and deployment workflows.",

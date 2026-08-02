@@ -8,6 +8,7 @@ const protectedRoutes = [
   "/profile",
   "/certificates",
   "/dashboard",
+  "/events",
 ];
 
 const publicOnlyRoutes = [
@@ -21,6 +22,7 @@ const sessionCookieNames = [
   "__Secure-authjs.session-token",
   "next-auth.session-token",  
   "__Secure-next-auth.session-token",
+  "cortex_auth",
 ];
 
 function isProtectedRoute(pathname: string) {
@@ -73,5 +75,6 @@ export const config = {
     "/profile/:path*",
     "/certificates/:path*",
     "/dashboard/:path*",
+    "/events/:path*",
   ],
 };

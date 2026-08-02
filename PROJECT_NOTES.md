@@ -8,15 +8,15 @@ Maintain a stable mock-data frontend demo and keep documentation accurate for fu
 
 ## Recently Completed
 
-- Documentation context refresh created/updated:
-  - `README.md`
-  - `AGENTS.md`
-  - `PROJECT_NOTES.md`
-  - `docs/PROJECT_CONTEXT.md`
-  - `docs/ROUTE_MAP.md`
-  - `docs/FEATURE_STATUS.md`
-  - `docs/DESIGN_SYSTEM.md`
-  - `docs/NEXT_STEPS.md`
+- Built "Events & Hackathons" calendar page at `/events` using FullCalendar, custom Form dialog with react-hook-form and Zod validation, and local Zustand event store.
+- Added self-healing FlywayMigrationStrategy to Spring Boot API application startup to fix Flyway version 16 checksum mismatch.
+- Deployed scope reduction changes: permanently removed Video Lessons and Coding Challenges modules, routes, and navigation items across student, instructor, and admin roles.
+- Polished Questions Feed layout: removed PinnedAnnouncement banner, removed redundant title/subtitle text from QuestionFilters card, and adjusted vertical grid list container spacing to sit snug under the main header.
+- Secured Events & Hackathons page: enforced strict frontend RBAC so that only "ADMIN" roles see the "+ Create Event" button and can click calendar cells to schedule events, while ensuring "STUDENT" roles can still view event details.
+- Enhanced Events & Hackathons page: introduced a view toggle to switch between a monthly calendar grid and a card-based list view, displaying type badges, details, and details click popup for students and admins alike.
+- Refactored Leaderboard UI: simplified the Top 3 Podium layout into a compact flex row, converted the community ranking list into a clean shadcn Table component with row hover styling, removed the Rewards and My Status right-hand sidebars to maximize readability, and added dynamic background highlighting for the currently logged-in user's row.
+- Upgraded Event Cards in List View: added cover image containers with hover scale-up transitions, built background gradient placeholders with centered icon fallbacks for events without images, and overlapped the event category badges on the image's lower edge for a modern layered look.
+- Fixed Event Card badge z-index: removed overflow-hidden on the card cover image container and added z-10 to the Event Type overlapping badge to resolve layout clipping and render the badge correctly on top of the text block dividing line.
 - Responsive pass completed before this documentation task:
   - mobile AppShell sidebar drawer/backdrop
   - compact mobile TopNavbar search/menu behavior
@@ -46,7 +46,7 @@ Maintain a stable mock-data frontend demo and keep documentation accurate for fu
 
 ## Known Issues
 
-- `/topics`, `/video-lessons`, `/coding-challenges`, `/events`, `/settings`, `/bookmarks`, `/notifications`, instructor pages, and admin pages currently use `RoutePlaceholder`.
+- `/topics`, `/settings`, `/bookmarks`, `/notifications`, instructor pages, and admin pages currently use `RoutePlaceholder`.
 - `/ask-question` exists as a placeholder route while the real ask form is at `/questions/ask`.
 - Certificate PDF download works through direct `jsPDF` drawing, but the PDF design does not fully match the browser preview.
 - Messages are browser/mock-only; file/video attachment persistence is metadata-limited after refresh.
