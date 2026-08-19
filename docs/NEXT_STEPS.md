@@ -30,22 +30,18 @@ Prioritized roadmap for Cortex Community.
 | Priority | Task | Route |
 | --- | --- | --- |
 | 1 | Question assignments MVP | `/instructor/assignments` |
-| 2 | Instructor announcements MVP | `/instructor/announcements` |
-| 3 | Instructor ratings/feedback MVP | `/instructor/ratings` |
-| 4 | Instructor verified-answer workflow rules | `/questions/[id]` |
-| 5 | Instructor-specific profile refinements | `/profile` |
+| 2 | Instructor ratings/feedback MVP | `/instructor/ratings` |
+| 3 | Instructor verified-answer workflow rules | `/questions/[id]` |
+| 4 | Instructor-specific profile refinements | `/profile` |
 
 ## 4. Admin Features
 
 | Priority | Task | Route |
 | --- | --- | --- |
-| 1 | Admin dashboard mock KPIs | `/admin` |
+| 1 | (Completed) Admin dashboard mock KPIs | `/admin` |
 | 2 | User management table with responsive wrapper | `/admin/users` |
-| 3 | Category management mock CRUD | `/admin/categories` |
-| 4 | Moderation queue mock UI | `/admin/moderation` |
-| 5 | Analytics charts with responsive containers | `/admin/analytics` |
-| 6 | Feedback and polls mock management | `/admin/feedback` |
-| 7 | Announcement management | `/admin/announcements` |
+| 3 | Analytics charts with responsive containers | `/admin/analytics` |
+| 4 | Feedback and polls mock management | `/admin/feedback` |
 
 ## 5. Backend Integration
 

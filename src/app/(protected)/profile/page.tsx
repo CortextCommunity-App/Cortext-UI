@@ -1,7 +1,5 @@
 import { auth } from "@/auth";
-import { DotPattern } from "@/components/landing/DotPattern";
 import { ProfileHeader } from "@/components/profile/ProfileHeader";
-import { ProfileStats } from "@/components/profile/ProfileStats";
 import { ProfileTabs } from "@/components/profile/ProfileTabs";
 import type { ProfileData } from "@/components/profile/types";
 import { getMockAchievementsByUserId } from "@/lib/mock-achievements";
@@ -267,21 +265,21 @@ export default async function ProfilePage() {
   };
 
   return (
-    <div className="relative w-full max-w-none space-y-5 overflow-hidden">
-      <div className="pointer-events-none absolute -left-16 top-4 h-72 w-72 rounded-full bg-[#6FA8DC]/18 blur-3xl" />
-      <div className="pointer-events-none absolute right-20 top-[18rem] h-28 w-28 rounded-full bg-[#F58220]/12 blur-3xl" />
-      <div className="pointer-events-none absolute right-6 top-24 hidden lg:block">
-        <DotPattern className="opacity-45" />
-      </div>
-      <div className="pointer-events-none absolute -left-24 top-36 h-52 w-44 rounded-[36px] bg-[#EAF3FF]" />
-
+    <div className="relative w-full max-w-none space-y-6">
       {/* TODO: Replace mock profile data with Spring Boot API later. */}
       {/* TODO: Connect profile image, social links, and profile details to Spring Boot API later. */}
       {/* Future GET /api/users/me should return: { id, fullName, username, email, role, profileImageUrl, bio, university, major, year, department, location, learningFocus, careerGoal, skills, socialLinks, stats } */}
 
-      <div className="relative z-10 space-y-5 cortex-enter">
-        <ProfileHeader user={profileData.user} />
-        <ProfileStats stats={profileData.stats} userId={profileData.userId} />
+      <div className="relative z-10 space-y-6">
+        <ProfileHeader
+          user={profileData.user}
+          stats={{
+            reputation: currentUser.stats.reputation,
+            questionsAsked: currentUser.stats.questionsAsked,
+            answersGiven: currentUser.stats.answersGiven,
+            badgesEarned: currentUser.stats.badgesEarned,
+          }}
+        />
         <ProfileTabs data={profileData} />
       </div>
     </div>

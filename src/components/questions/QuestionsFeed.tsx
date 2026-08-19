@@ -2,19 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import {
-  ChatCircleDots,
-  MagnifyingGlass,
-  Plus,
-  Question,
-  Tag,
-} from "@phosphor-icons/react";
+import { Plus, Question } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
 import type { MockUser } from "@/lib/mock-users";
 import {
-  communityTips,
   mockQuestions,
   popularTopics,
   questionTopics,
@@ -35,13 +26,18 @@ const emptyMessages: Record<string, string> = {
   Unanswered: "No unanswered questions match the current search or topic filter yet.",
   Answered: "No answered questions match the current search or topic filter yet.",
   Popular: "No popular questions match the current search or topic filter yet.",
+  "Needs Attention": "No questions currently need attention. Great job keeping the community supported!",
 };
 
 export function QuestionsFeed({ currentUser }: QuestionsFeedProps) {
+  const isInstructor =
+    typeof currentUser.role === "string" &&
+    currentUser.role.toLowerCase() === "instructor";
+
   const [activeTab, setActiveTab] = useState("Latest");
   const [activeTopic, setActiveTopic] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
   const [savedOverrides, setSavedOverrides] = useState<Record<string, boolean>>({});
+  const [endorsedOverrides, setEndorsedOverrides] = useState<Record<string, boolean>>({});
   const persistedQuestions = useQuestionStore((state) => state.questions);
   const hasHydrated = useQuestionStore((state) => state.hasHydrated);
   const reputationHydrated = useReputationStore((state) => state.hasHydrated);
@@ -57,35 +53,44 @@ export function QuestionsFeed({ currentUser }: QuestionsFeedProps) {
       ? getMergedQuestions(persistedQuestions, mockQuestions)
       : mockQuestions;
 
-    return mergedQuestions.map((question) =>
-      question.id in savedOverrides
-        ? { ...question, isSaved: savedOverrides[question.id] }
-        : question,
-    );
-  }, [hasHydrated, persistedQuestions, savedOverrides]);
+    return mergedQuestions.map((question) => {
+      let q = question;
+      if (q.id in savedOverrides) {
+        q = { ...q, isSaved: savedOverrides[q.id] };
+      }
+      if (q.id in endorsedOverrides) {
+        const isEndorsed = endorsedOverrides[q.id];
+        q = {
+          ...q,
+          status: isEndorsed ? "Instructor Verified" : q.status === "Instructor Verified" ? "Open" : q.status,
+        };
+      }
+      return q;
+    });
+  }, [endorsedOverrides, hasHydrated, persistedQuestions, savedOverrides]);
 
   const filteredQuestions = useMemo(() => {
-    const normalizedQuery = searchQuery.trim().toLowerCase();
+    const list = [...questions];
 
-    const rankedQuestions = [...questions].sort((left, right) => {
-      if (activeTab !== "Popular") {
-        return 0;
-      }
+    if (activeTab === "Popular") {
+      list.sort((left, right) => {
+        const leftScore = left.upvotesCount * 2 + left.viewsCount;
+        const rightScore = right.upvotesCount * 2 + right.viewsCount;
+        return rightScore - leftScore;
+      });
+    } else if (activeTab === "Needs Attention") {
+      // Needs attention: questions with 0 answers or waiting longest
+      list.sort((left, right) => {
+        // Prioritize 0 answers first
+        if (left.answersCount === 0 && right.answersCount > 0) return -1;
+        if (right.answersCount === 0 && left.answersCount > 0) return 1;
+        const leftTime = left.createdAtTimestamp ?? 0;
+        const rightTime = right.createdAtTimestamp ?? 0;
+        return leftTime - rightTime; // Oldest waiting first
+      });
+    }
 
-      const leftScore = left.upvotesCount * 2 + left.viewsCount;
-      const rightScore = right.upvotesCount * 2 + right.viewsCount;
-
-      return rightScore - leftScore;
-    });
-
-    return rankedQuestions.filter((question) => {
-      const matchesSearch =
-        normalizedQuery.length === 0 ||
-        [question.title, question.excerpt, question.authorName, question.course, question.topic, ...question.tags]
-          .join(" ")
-          .toLowerCase()
-          .includes(normalizedQuery);
-
+    return list.filter((question) => {
       const matchesTab =
         activeTab === "Latest" ||
         (activeTab === "Unanswered" &&
@@ -96,15 +101,19 @@ export function QuestionsFeed({ currentUser }: QuestionsFeedProps) {
             question.status === "Instructor Verified" ||
             question.status === "Accepted Answer"
           )) ||
-        activeTab === "Popular";
+        activeTab === "Popular" ||
+        (activeTab === "Needs Attention" &&
+          (question.answersCount === 0 ||
+            question.status === "Open" ||
+            question.status === "Unanswered"));
 
       const matchesTopic =
         activeTopic === null ||
         question.tags.some((tag) => tag.toLowerCase() === activeTopic.toLowerCase());
 
-      return matchesSearch && matchesTab && matchesTopic;
+      return matchesTab && matchesTopic;
     });
-  }, [activeTab, activeTopic, questions, searchQuery]);
+  }, [activeTab, activeTopic, questions]);
 
   function handleToggleSaved(id: string) {
     const currentQuestion = questions.find((question) => question.id === id);
@@ -119,10 +128,33 @@ export function QuestionsFeed({ currentUser }: QuestionsFeedProps) {
     }));
   }
 
+  function handleToggleVerify(id: string) {
+    const currentQuestion = questions.find((question) => question.id === id);
+    if (!currentQuestion) return;
+
+    const currentlyVerified =
+      endorsedOverrides[id] ?? (currentQuestion.status === "Instructor Verified");
+
+    setEndorsedOverrides((current) => ({
+      ...current,
+      [id]: !currentlyVerified,
+    }));
+  }
+
   const dynamicSnapshotStats = reputationHydrated
     ? useReputationStore.getState().getUserStats(currentUser.id)
     : null;
-  const snapshot = !reputationHydrated
+
+  const verifiedGivenCount = Object.values(endorsedOverrides).filter(Boolean).length + 12; // base mock verifications
+
+  const snapshot = isInstructor
+    ? {
+        questionsAsked: dynamicSnapshotStats?.acceptedAnswers ?? currentUser.stats.acceptedAnswers ?? 18, // Helpful Answers
+        savedQuestions: verifiedGivenCount, // Verifications Given
+        helpfulAnswers: dynamicSnapshotStats?.answersGiven ?? currentUser.stats.answersGiven, // Questions Answered
+        reputation: dynamicSnapshotStats?.reputation ?? currentUser.stats.reputation,
+      }
+    : !reputationHydrated
     ? {
         questionsAsked: currentUser.stats.questionsAsked,
         savedQuestions: questions.filter((question) => question.isSaved).length,
@@ -137,166 +169,107 @@ export function QuestionsFeed({ currentUser }: QuestionsFeedProps) {
       };
 
   return (
-    <div className="cortex-enter relative w-full max-w-none space-y-4 overflow-hidden">
-      <div className="pointer-events-none absolute -right-16 top-4 h-48 w-48 rounded-full bg-[#6FA8DC]/20 blur-3xl" />
-      <div className="pointer-events-none absolute left-[38%] top-52 h-28 w-28 rounded-full bg-[#F58220]/12 blur-3xl" />
-      <div className="pointer-events-none absolute right-10 top-16 h-12 w-12 rotate-12 rounded-2xl border border-[#6FA8DC]/30 bg-white/50" />
-      <div className="pointer-events-none absolute right-0 top-[22rem] h-[30rem] w-[22rem] rounded-[40px] border border-[#E9EEF5]/80 bg-white/20" />
-      <div className="pointer-events-none absolute left-6 top-10 grid grid-cols-4 gap-2 opacity-25">
-        {Array.from({ length: 12 }).map((_, index) => (
-          <span key={index} className="h-1.5 w-1.5 rounded-full bg-[#1E73BE]" />
-        ))}
-      </div>
+    <div className="relative w-full max-w-none space-y-6">
+        {/* Streamlined Header */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              Questions
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Browse discussions, follow topics, and learn from community answers.
+            </p>
+          </div>
 
-      <div className="relative z-10 space-y-4">
-        <Card className="cortex-enter overflow-hidden rounded-2xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
-          <CardContent className="relative px-5 py-5">
-            <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,#FFFFFF_0%,#F8FAFC_65%,#EEF5FF_100%)]" />
-            <div className="pointer-events-none absolute bottom-5 right-24 h-10 w-20 rounded-[22px] bg-[#F58220]/10" />
-            <div className="pointer-events-none absolute right-6 top-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EAF2FF] text-[#0B3F8C] shadow-sm">
-              <ChatCircleDots size={28} weight="fill" />
-            </div>
-            <div className="pointer-events-none absolute right-10 top-20 h-24 w-24 rounded-full bg-[#6FA8DC]/12 blur-2xl" />
+          <div className="flex items-center gap-3">
+            <Button
+              asChild
+              className="h-10 rounded-xl bg-primary px-4 text-primary-foreground hover:bg-primary/90"
+            >
+              <Link href="/questions/ask">
+                <Plus size={16} className="mr-1.5" />
+                <span>Ask Question</span>
+              </Link>
+            </Button>
+          </div>
+        </div>
 
-            <div className="relative flex min-w-0 flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-              <div className="min-w-0 space-y-3">
-                <div className="inline-flex items-center rounded-xl bg-[#EAF2FF] px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]">
-                  Student Home
-                </div>
-                <div>
-                  <h1 className="text-2xl font-semibold tracking-[-0.03em] text-[#082B63] sm:text-3xl">
-                    Questions
-                  </h1>
-                  <p className="mt-2 max-w-3xl text-sm leading-7 text-[#1F2937]/72">
-                    Browse the latest discussions, follow topics, and learn from
-                    community answers. Welcome back, {currentUser.fullName}.
-                  </p>
-                </div>
-              </div>
+        {/* Sticky Filter Row */}
+        <div id="topic-filters">
+          <QuestionFilters
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            activeTopic={activeTopic}
+            onTopicChange={setActiveTopic}
+            topics={questionTopics}
+            isInstructor={isInstructor}
+          />
+        </div>
 
-              <div className="min-w-0 space-y-3 lg:min-w-[420px]">
-                <div className="relative">
-                  <MagnifyingGlass
-                    size={18}
-                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#6FA8DC]"
-                  />
-                  <Input
-                    value={searchQuery}
-                    onChange={(event) => setSearchQuery(event.target.value)}
-                    placeholder="Search questions, authors, tags, or topics"
-                    className="h-12 rounded-xl border-[#E9EEF5] bg-white pl-11 shadow-sm focus:border-[#0B3F8C] focus:ring-[color:rgb(11_63_140_/_0.12)]"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                  {/* TODO: Build Ask Question page/modal later. */}
-                  <Button
-                    asChild
-                    className="h-11 rounded-xl bg-[#0B3F8C] px-5 text-white hover:bg-[#082B63]"
-                  >
-                    <Link href="/questions/ask" className="text-white">
-                      <Plus size={18} className="text-white" />
-                      <span className="text-white">Ask Question</span>
-                    </Link>
-                  </Button>
-                  <Button
-                    asChild
-                    variant="outline"
-                    className="h-11 rounded-xl border-[#E9EEF5] bg-white px-5 text-[#082B63] hover:bg-[#E9EEF5]/60"
-                  >
-                    <Link href="#topic-filters">
-                      <Tag size={18} />
-                      <span>Browse Topics</span>
-                    </Link>
-                  </Button>
-                  <div className="inline-flex items-center rounded-xl border border-[#E9EEF5] bg-[#F8FAFC] px-3 py-2 text-xs font-medium text-[#1F2937]/65">
-                    {filteredQuestions.length} discussions visible
-                  </div>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <main className="min-w-0 space-y-4">
-            <Card className="cortex-enter cortex-delay-1 rounded-2xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
-              <CardContent className="px-5 py-5">
-                <div id="topic-filters">
-                  <QuestionFilters
-                    activeTab={activeTab}
-                    onTabChange={setActiveTab}
-                    activeTopic={activeTopic}
-                    onTopicChange={setActiveTopic}
-                    topics={questionTopics}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-
-            <div className="space-y-4">
-              {filteredQuestions.length > 0 ? (
-                filteredQuestions.map((question, index) => (
-                  <div
+        {/* 2-Column Content Grid */}
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <main className="min-w-0">
+            {filteredQuestions.length > 0 ? (
+              <div className="divide-y divide-border">
+                {filteredQuestions.map((question) => (
+                  <QuestionCard
                     key={question.id}
-                    className="cortex-enter-soft"
-                    style={{ animationDelay: `${Math.min(index, 6) * 40}ms` }}
+                    question={question}
+                    onToggleSaved={handleToggleSaved}
+                    isInstructor={isInstructor}
+                    onVerify={handleToggleVerify}
+                    isVerified={endorsedOverrides[question.id]}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="py-12 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+                  <Question size={22} weight="fill" />
+                </div>
+                <p className="mt-4 text-base font-semibold text-foreground">
+                  No questions match your filter
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {emptyMessages[activeTab] ??
+                    "No questions are available for this view yet."}
+                </p>
+                <div className="mt-5 flex justify-center gap-3">
+                  <Button
+                    asChild
+                    size="sm"
+                    className="rounded-xl bg-primary text-primary-foreground hover:bg-primary/90"
                   >
-                    <QuestionCard
-                      question={question}
-                      onToggleSaved={handleToggleSaved}
-                    />
-                  </div>
-                ))
-              ) : (
-                <Card className="cortex-enter rounded-2xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
-                  <CardContent className="px-5 py-8">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EAF2FF] text-[#0B3F8C]">
-                      <Question size={22} weight="fill" />
-                    </div>
-                    <p className="mt-4 text-base font-medium text-[#082B63]">
-                      No questions match your search
-                    </p>
-                    <p className="mt-2 max-w-2xl text-sm leading-7 text-[#1F2937]/68">
-                      {emptyMessages[activeTab] ??
-                        "No questions are available for this view yet."}
-                    </p>
-                    <div className="mt-5 flex flex-wrap gap-3">
-                      <Button
-                        asChild
-                        className="h-10 rounded-xl bg-[#0B3F8C] px-4 text-white hover:bg-[#082B63]"
-                      >
-                        <Link href="/questions/ask" className="text-white">
-                          <Plus size={16} className="text-white" />
-                          <span className="text-white">Ask Question</span>
-                        </Link>
-                      </Button>
-                      <Button
-                        asChild
-                        variant="outline"
-                        className="h-10 rounded-xl border-[#E9EEF5] bg-white px-4 text-[#082B63] hover:bg-[#E9EEF5]/60"
-                      >
-                        <Link href="#topic-filters">Clear focus</Link>
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
-            </div>
+                    <Link href="/questions/ask">
+                      <Plus size={15} className="mr-1" />
+                      <span>Ask Question</span>
+                    </Link>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setActiveTab("Latest");
+                      setActiveTopic(null);
+                    }}
+                    className="rounded-xl"
+                  >
+                    Clear filters
+                  </Button>
+                </div>
+              </div>
+            )}
           </main>
 
-          <aside className="min-w-0 space-y-5">
-            <div className="cortex-enter cortex-delay-2">
-              <QuestionsRightPanel
-                topics={popularTopics}
-                contributors={topContributors}
-                tips={communityTips}
-                snapshot={snapshot}
-              />
-            </div>
+          <aside className="hidden lg:block min-w-0">
+            <QuestionsRightPanel
+              topics={popularTopics}
+              contributors={topContributors}
+              snapshot={snapshot}
+              isInstructor={isInstructor}
+            />
           </aside>
         </div>
       </div>
-    </div>
   );
 }

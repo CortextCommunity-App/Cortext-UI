@@ -34,6 +34,79 @@ export default function RootLayout({
       className={cn("h-full", "font-sans", geist.variable)}
       suppressHydrationWarning
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                if (typeof window !== 'undefined') {
+                  const removeBisSkin = (node) => {
+                    if (node && node.nodeType === 1) {
+                      if (node.hasAttribute('bis_skin_checked')) {
+                        node.removeAttribute('bis_skin_checked');
+                      }
+                      const children = node.getElementsByTagName('*');
+                      for (let i = 0; i < children.length; i++) {
+                        if (children[i].hasAttribute('bis_skin_checked')) {
+                          children[i].removeAttribute('bis_skin_checked');
+                        }
+                      }
+                    }
+                  };
+
+                  const observer = new MutationObserver((mutations) => {
+                    for (let i = 0; i < mutations.length; i++) {
+                      const mutation = mutations[i];
+                      if (mutation.type === 'childList') {
+                        for (let j = 0; j < mutation.addedNodes.length; j++) {
+                          removeBisSkin(mutation.addedNodes[j]);
+                        }
+                      } else if (mutation.type === 'attributes' && mutation.attributeName === 'bis_skin_checked') {
+                        if (mutation.target && mutation.target.nodeType === 1 && mutation.target.hasAttribute('bis_skin_checked')) {
+                          mutation.target.removeAttribute('bis_skin_checked');
+                        }
+                      }
+                    }
+                  });
+
+                  observer.observe(document.documentElement, {
+                    childList: true,
+                    subtree: true,
+                    attributes: true,
+                    attributeFilter: ['bis_skin_checked']
+                  });
+
+                  window.addEventListener('DOMContentLoaded', () => {
+                    removeBisSkin(document.body);
+                  });
+                  window.addEventListener('load', () => {
+                    removeBisSkin(document.body);
+                  });
+                }
+
+                if ('${process.env.NODE_ENV}' === 'development') {
+                  const originalConsoleError = console.error;
+                  console.error = function (...args) {
+                    const argString = args.map(arg => {
+                      if (typeof arg === 'string') return arg;
+                      if (arg instanceof Error) return arg.message + ' ' + arg.stack;
+                      try { return JSON.stringify(arg); } catch { return String(arg); }
+                    }).join(' ');
+
+                    const isHydrationMismatch = argString.includes("A tree hydrated but some attributes of the server rendered HTML didn't match") || argString.includes("Hydration failed because the initial UI does not match what was rendered on the server.");
+                    const hasBisSkinChecked = argString.includes("bis_skin_checked");
+
+                    if (isHydrationMismatch && hasBisSkinChecked) {
+                      return;
+                    }
+                    originalConsoleError.apply(console, args);
+                  };
+                }
+              })();
+            `,
+          }}
+        />
+      </head>
       <body
         className={`${plusJakartaSans.variable} min-h-screen bg-white antialiased`}
         suppressHydrationWarning

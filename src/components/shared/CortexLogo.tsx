@@ -1,5 +1,11 @@
 import Image from "next/image";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { cn } from "@/lib/utils";
+
+const logoFont = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
+});
 
 type CortexLogoProps = {
   className?: string;
@@ -12,25 +18,22 @@ type CortexLogoProps = {
 
 const sizeStyles = {
   sm: {
-    full: { width: 120, height: 36 },
-    icon: { width: 32, height: 33 },
+    icon: { width: 30, height: 31 },
     authIcon: "h-8 w-8",
-    authTitle: "text-base tracking-[0.26em]",
-    authSubtitle: "text-[10px] tracking-[0.24em]",
+    cortexText: "text-lg",
+    communityText: "text-[11px]",
   },
   md: {
-    full: { width: 145, height: 44 },
-    icon: { width: 40, height: 41 },
+    icon: { width: 38, height: 39 },
     authIcon: "h-9 w-9",
-    authTitle: "text-lg tracking-[0.28em]",
-    authSubtitle: "text-[11px] tracking-[0.22em]",
+    cortexText: "text-xl",
+    communityText: "text-xs",
   },
   lg: {
-    full: { width: 190, height: 58 },
-    icon: { width: 56, height: 57 },
+    icon: { width: 48, height: 49 },
     authIcon: "h-11 w-11",
-    authTitle: "text-xl tracking-[0.3em]",
-    authSubtitle: "text-xs tracking-[0.24em]",
+    cortexText: "text-2xl",
+    communityText: "text-sm",
   },
 } as const;
 
@@ -43,12 +46,12 @@ const themeStyles = {
 const authThemeStyles = {
   brand: {
     title: "text-[#082B63]",
-    subtitle: "text-[#F58220]",
+    subtitle: "text-orange-500",
     iconShell: "border border-[#DCE6F4] bg-[#F8FBFF]",
   },
   light: {
     title: "text-white",
-    subtitle: "text-[#F5A24A]",
+    subtitle: "text-orange-400",
     iconShell: "border border-white/18 bg-white/10",
   },
 } as const;
@@ -64,11 +67,33 @@ export function CortexLogo({
   const resolvedVariant = variant ?? (markOnly ? "icon" : "full");
   const selectedSize = sizeStyles[size];
 
+  if (resolvedVariant === "icon") {
+    return (
+      <span
+        className={cn(
+          "inline-flex items-center justify-center",
+          themeStyles[theme],
+          theme === "light" ? "rounded-2xl px-2.5 py-2" : null,
+          className,
+        )}
+      >
+        <Image
+          src="/Logo_Notext.svg"
+          alt="Cortex Community icon"
+          width={selectedSize.icon.width}
+          height={selectedSize.icon.height}
+          className={cn("h-auto object-contain", textClassName)}
+          priority={size === "lg"}
+        />
+      </span>
+    );
+  }
+
   if (resolvedVariant === "auth") {
     const authTheme = authThemeStyles[theme];
 
     return (
-      <span className={cn("inline-flex items-center gap-3", className)}>
+      <span className={cn("inline-flex items-center gap-3", logoFont.className, className)}>
         <span
           className={cn(
             "flex items-center justify-center rounded-2xl ring-1 ring-inset ring-white/12",
@@ -85,44 +110,49 @@ export function CortexLogo({
             priority
           />
         </span>
-        <span className={cn("leading-none", textClassName)}>
-          <span className={cn("block font-bold", selectedSize.authTitle, authTheme.title)}>
-            CORTEX
+        <span className={cn("flex flex-col leading-none", textClassName)}>
+          <span className={cn("font-extrabold tracking-tight", selectedSize.cortexText, authTheme.title)}>
+            Cortex
           </span>
           <span
             className={cn(
-              "mt-1 block font-semibold uppercase",
-              selectedSize.authSubtitle,
+              "font-semibold uppercase tracking-wider",
+              selectedSize.communityText,
               authTheme.subtitle,
             )}
           >
-            COMMUNITY
+            Community
           </span>
         </span>
       </span>
     );
   }
 
-  const dimensions =
-    resolvedVariant === "icon" ? selectedSize.icon : selectedSize.full;
-
   return (
     <span
       className={cn(
-        "inline-flex items-center justify-center",
+        "inline-flex items-center gap-2.5",
+        logoFont.className,
         themeStyles[theme],
-        resolvedVariant === "icon" && theme === "light" ? "rounded-2xl px-2.5 py-2" : null,
         className,
       )}
     >
       <Image
-        src={resolvedVariant === "icon" ? "/Logo_Notext.svg" : "/Logo.svg"}
-        alt={resolvedVariant === "icon" ? "Cortex Community icon" : "Cortex Community"}
-        width={dimensions.width}
-        height={dimensions.height}
-        className={cn("h-auto object-contain", textClassName)}
+        src="/Logo_Notext.svg"
+        alt="Cortex Community icon"
+        width={selectedSize.icon.width}
+        height={selectedSize.icon.height}
+        className="h-auto shrink-0 object-contain"
         priority={size === "lg"}
       />
+      <span className={cn("flex flex-col leading-none", textClassName)}>
+        <span className={cn("font-extrabold text-primary tracking-tight", selectedSize.cortexText)}>
+          Cortex
+        </span>
+        <span className={cn("font-semibold text-orange-500 uppercase tracking-wider", selectedSize.communityText)}>
+          Community
+        </span>
+      </span>
     </span>
   );
 }

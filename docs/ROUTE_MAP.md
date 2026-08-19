@@ -39,13 +39,13 @@ Status meanings:
 | `/settings` | Authenticated | Settings page placeholder | Planned | `src/app/(protected)/settings/page.tsx` |
 | `/topics` | Authenticated | Topics page placeholder | Planned | `src/app/(protected)/topics/page.tsx` |
 | `/events` | Authenticated | Events and hackathons calendar page | Complete | `src/app/(protected)/events/page.tsx`, `src/components/events/*` |
+| `/events/[id]` | Authenticated | Event detail full-page view with hero, two-column layout, and RSVP | Complete | `src/app/(protected)/events/[id]/page.tsx` |
 
 ## Instructor Routes
 
 | Route | Access | Purpose | Status | Main files |
 | --- | --- | --- | --- | --- |
 | `/instructor/assignments` | Instructor authenticated | Future assignments tool | Planned | `src/app/(protected)/instructor/assignments/page.tsx` |
-| `/instructor/announcements` | Instructor authenticated | Future announcements tool | Planned | `src/app/(protected)/instructor/announcements/page.tsx` |
 | `/instructor/ratings` | Instructor authenticated | Future ratings/reviews tool | Planned | `src/app/(protected)/instructor/ratings/page.tsx` |
 
 Note: these routes are visible in instructor navigation but currently use `RoutePlaceholder`.
@@ -54,13 +54,10 @@ Note: these routes are visible in instructor navigation but currently use `Route
 
 | Route | Access | Purpose | Status | Main files |
 | --- | --- | --- | --- | --- |
-| `/admin` | Admin only | Admin dashboard placeholder | Planned | `src/app/(protected)/(admin)/admin/page.tsx` |
-| `/admin/users` | Admin only | User management placeholder | Planned | `src/app/(protected)/(admin)/admin/users/page.tsx` |
-| `/admin/categories` | Admin only | Category management placeholder | Planned | `src/app/(protected)/(admin)/admin/categories/page.tsx` |
-| `/admin/moderation` | Admin only | Moderation placeholder | Planned | `src/app/(protected)/(admin)/admin/moderation/page.tsx` |
+| `/admin` | Admin only | Admin dashboard metrics and platform activity overview | Complete | `src/app/(protected)/(admin)/admin/page.tsx` |
+| `/admin/users` | Admin only | User management table with search, role filters, role badges, and in-memory management actions | Complete | `src/app/(protected)/(admin)/admin/users/page.tsx` |
 | `/admin/analytics` | Admin only | Analytics placeholder | Planned | `src/app/(protected)/(admin)/admin/analytics/page.tsx` |
 | `/admin/feedback` | Admin only | Feedback and polls placeholder | Planned | `src/app/(protected)/(admin)/admin/feedback/page.tsx` |
-| `/admin/announcements` | Admin only | Admin announcements placeholder | Planned | `src/app/(protected)/(admin)/admin/announcements/page.tsx` |
 
 Admin access is enforced by `src/app/(protected)/(admin)/layout.tsx`.
 

@@ -3,29 +3,56 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
-import { MagnifyingGlass, Plus, Funnel, CalendarBlank, List } from "@phosphor-icons/react";
+import {
+  MagnifyingGlass,
+  Plus,
+  Funnel,
+  CalendarBlank,
+  List,
+} from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { CreateEventDialog } from "@/components/events/CreateEventDialog";
 import { EventListView } from "@/components/events/EventListView";
-import { useEventStore } from "@/store/use-event-store";
+import { useEventStore, type CalendarEvent } from "@/store/use-event-store";
 import { sileo } from "sileo";
 
 type CalendarWrapperProps = {
   role: string;
+  userId?: string;
   viewMode: "calendar" | "list";
   setViewMode: (view: "calendar" | "list") => void;
 };
 
-export default function CalendarWrapper({ role, viewMode, setViewMode }: CalendarWrapperProps) {
+export default function CalendarWrapper({
+  role,
+  userId,
+  viewMode,
+  setViewMode,
+}: CalendarWrapperProps) {
+  const router = useRouter();
   const currentUserRole = (role || "student").toUpperCase();
   const events = useEventStore((state) => state.events);
+  const deleteEvent = useEventStore((state) => state.deleteEvent);
   const hasHydrated = useEventStore((state) => state.hasHydrated);
 
   const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [editingEvent, setEditingEvent] = React.useState<CalendarEvent | null>(null);
+  const [eventToDelete, setEventToDelete] = React.useState<CalendarEvent | null>(null);
   const [selectedDate, setSelectedDate] = React.useState<string | undefined>(undefined);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [filterType, setFilterType] = React.useState<string>("All");
@@ -69,32 +96,8 @@ export default function CalendarWrapper({ role, viewMode, setViewMode }: Calenda
   }
 
   function handleEventClick(info: any) {
-    const event = info.event;
-    const type = event.extendedProps.eventType;
-    const loc = event.extendedProps.location;
-    const startStr = event.start ? new Date(event.start).toLocaleString([], {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }) : event.startStr;
-
-    sileo.info({
-      title: event.title,
-      description: `Type: ${type} | Location: ${loc || "N/A"} | Starts: ${startStr}`,
-    });
-  }
-
-  function handleEventListCardClick(event: any) {
-    const startStr = event.startDatetime
-      ? new Date(event.startDatetime).toLocaleString([], {
-          dateStyle: "medium",
-          timeStyle: "short",
-        })
-      : "";
-
-    sileo.info({
-      title: event.title,
-      description: `Type: ${event.eventType} | Location: ${event.location || "N/A"} | Starts: ${startStr}`,
-    });
+    const eventId = info.event.id;
+    router.push(`/events/${eventId}`);
   }
 
   function renderEventContent(eventInfo: any) {
@@ -358,14 +361,68 @@ export default function CalendarWrapper({ role, viewMode, setViewMode }: Calenda
           </div>
         </div>
       ) : (
-        <EventListView events={filteredEvents} onEventClick={handleEventListCardClick} />
+        <EventListView
+          events={filteredEvents}
+          currentUser={{
+            id: userId,
+            role,
+          }}
+          onEditEvent={(event) => {
+            setEditingEvent(event);
+            setDialogOpen(true);
+          }}
+          onDeleteEvent={(event) => {
+            setEventToDelete(event);
+          }}
+        />
       )}
 
       <CreateEventDialog
         open={dialogOpen}
-        onOpenChange={setDialogOpen}
+        onOpenChange={(open) => {
+          setDialogOpen(open);
+          if (!open) {
+            setEditingEvent(null);
+            setSelectedDate(undefined);
+          }
+        }}
         selectedDate={selectedDate}
+        eventToEdit={editingEvent}
       />
+
+      <AlertDialog
+        open={Boolean(eventToDelete)}
+        onOpenChange={(open) => {
+          if (!open) setEventToDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this event?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently remove &quot;{eventToDelete?.title}&quot; from the community calendar.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (eventToDelete) {
+                  deleteEvent(eventToDelete.id);
+                  sileo.success({
+                    title: "Event Deleted",
+                    description: `"${eventToDelete.title}" has been removed.`,
+                  });
+                  setEventToDelete(null);
+                }
+              }}
+            >
+              Delete Event
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

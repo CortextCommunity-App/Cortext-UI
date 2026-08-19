@@ -1,6 +1,7 @@
 "use client";
 
-import { FunnelSimple, Tag } from "@phosphor-icons/react";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
 type QuestionFiltersProps = {
@@ -9,9 +10,10 @@ type QuestionFiltersProps = {
   activeTopic: string | null;
   onTopicChange: (topic: string | null) => void;
   topics: readonly string[];
+  isInstructor?: boolean;
 };
 
-const tabs = ["Latest", "Unanswered", "Answered", "Popular"] as const;
+const standardTabs = ["Latest", "Unanswered", "Answered", "Popular"] as const;
 
 export function QuestionFilters({
   activeTab,
@@ -19,74 +21,62 @@ export function QuestionFilters({
   activeTopic,
   onTopicChange,
   topics,
+  isInstructor = false,
 }: QuestionFiltersProps) {
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-[#E9EEF5] bg-[#F8FAFC] p-2">
-        <div className="flex flex-wrap gap-2">
-          {tabs.map((tab) => {
-            const isActive = activeTab === tab;
+    <div className="sticky top-0 z-20 flex flex-col gap-3 bg-background/95 py-2 backdrop-blur border-b border-border sm:flex-row sm:items-center sm:justify-between">
+      {/* Tabs */}
+      <Tabs value={activeTab} onValueChange={onTabChange} className="w-auto">
+        <TabsList className="h-8 bg-muted/60 p-0.5 rounded-lg flex items-center">
+          {standardTabs.map((tab) => (
+            <TabsTrigger
+              key={tab}
+              value={tab}
+              className="h-7 px-3 text-xs font-medium data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs"
+            >
+              {tab}
+            </TabsTrigger>
+          ))}
+          {isInstructor && (
+            <TabsTrigger
+              value="Needs Attention"
+              className="h-7 px-3 text-xs font-medium data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs flex items-center gap-1.5"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
+              <span>Needs Attention</span>
+            </TabsTrigger>
+          )}
+        </TabsList>
+      </Tabs>
 
-            return (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => onTabChange(tab)}
-                className={cn(
-                  "rounded-xl border px-4 py-2 text-sm font-medium transition-all duration-200 ease-out active:scale-[0.99] motion-reduce:transition-none motion-reduce:transform-none",
-                  isActive
-                    ? "border-[#0B3F8C] bg-[#0B3F8C] text-white shadow-sm"
-                    : "border-[#E9EEF5] bg-white text-[#082B63] hover:bg-[#E9EEF5]/60",
-                )}
-              >
-                {tab}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="space-y-2">
-        <div className="inline-flex items-center gap-2 text-sm font-medium text-[#082B63]">
-          <FunnelSimple size={16} className="text-[#1E73BE]" />
-          Filter by topic
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => onTopicChange(null)}
-            className={cn(
-              "rounded-xl border px-3 py-2 text-sm font-medium transition-all duration-200 ease-out active:scale-[0.99] motion-reduce:transition-none motion-reduce:transform-none",
-              activeTopic === null
-                ? "border-[#1E73BE] bg-[#1E73BE] text-white shadow-sm"
-                : "border-[#E9EEF5] bg-white text-[#1F2937]/75 hover:bg-[#F8FAFC]",
-            )}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <Tag size={14} />
-              All Topics
-            </span>
-          </button>
-          {topics.map((topic) => {
-            const isActive = activeTopic === topic;
-
-            return (
-              <button
-                key={topic}
-                type="button"
-                onClick={() => onTopicChange(topic)}
-                className={cn(
-                  "rounded-xl border px-3 py-2 text-sm font-medium transition-all duration-200 ease-out active:scale-[0.99] motion-reduce:transition-none motion-reduce:transform-none",
-                  isActive
-                    ? "border-[#0B3F8C] bg-[#0B3F8C] text-white shadow-sm"
-                    : "border-[#E9EEF5] bg-white text-[#1F2937]/75 hover:bg-[#F8FAFC]",
-                )}
-              >
-                {topic}
-              </button>
-            );
-          })}
-        </div>
+      {/* Horizontal scrolling Badges */}
+      <div className="scrollbar-hide flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+        <Badge
+          variant={activeTopic === null ? "default" : "secondary"}
+          onClick={() => onTopicChange(null)}
+          className={cn(
+            "cursor-pointer text-xs font-medium transition-colors hover:opacity-90",
+            activeTopic !== null && "bg-muted/50 text-muted-foreground hover:bg-muted"
+          )}
+        >
+          All Topics
+        </Badge>
+        {topics.map((topic) => {
+          const isActive = activeTopic === topic;
+          return (
+            <Badge
+              key={topic}
+              variant={isActive ? "default" : "secondary"}
+              onClick={() => onTopicChange(topic)}
+              className={cn(
+                "cursor-pointer text-xs font-medium transition-colors hover:opacity-90",
+                !isActive && "bg-muted/50 text-muted-foreground hover:bg-muted"
+              )}
+            >
+              {topic}
+            </Badge>
+          );
+        })}
       </div>
     </div>
   );

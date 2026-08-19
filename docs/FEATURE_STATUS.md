@@ -36,16 +36,13 @@ Status meanings:
 | Bookmarks page | Authenticated | Planned | Placeholder only | Saved-question list and actions | `/bookmarks` | `src/app/(protected)/bookmarks/page.tsx` |
 | Settings page | Authenticated | Planned | Placeholder only | Account/preferences/notification settings | `/settings` | `src/app/(protected)/settings/page.tsx` |
 | Topics | Authenticated | Planned | Placeholder only | Topic search, cards, follow/unfollow, topic detail | `/topics` | `src/app/(protected)/topics/page.tsx` |
-| Events and hackathons | Authenticated | Complete | Full monthly calendar grid using FullCalendar with custom event creation form dialog, local store persistence, and search/filtering | None | `/events` | `src/app/(protected)/events/page.tsx`, `src/components/events/*` |
+| Events and hackathons | Authenticated | Complete | Full monthly calendar grid using FullCalendar with expanded event creation dialog (cover image dropzone, end datetime, description textarea, title/type 2-col grid, scrollable form body), local store persistence, and search/filtering. Deprecated `ViewEventPostDialog` popup; clicking any event navigates to `/events/[id]`. | None | `/events` | `src/app/(protected)/events/page.tsx`, `src/components/events/*` |
+| Event detail page | Authenticated | Complete | Full-page event detail at `/events/[id]` with hero banner (cover image or fallback gradient), event type badge, two-column layout (title + description left, sticky details card with Date/Time/Location/Organizer right), and RSVP button | Backend RSVP action | `/events/[id]` | `src/app/(protected)/events/[id]/page.tsx` |
 | Instructor assignments | Instructor | Planned | Placeholder only | Assignment management | `/instructor/assignments` | `src/app/(protected)/instructor/assignments/page.tsx` |
-| Instructor announcements | Instructor | Planned | Placeholder only | Announcement create/list | `/instructor/announcements` | `src/app/(protected)/instructor/announcements/page.tsx` |
 | Instructor ratings | Instructor | Planned | Placeholder only | Ratings/feedback view | `/instructor/ratings` | `src/app/(protected)/instructor/ratings/page.tsx` |
-| Admin dashboard | Admin | Planned | Placeholder only | Metrics/actions/dashboard UI | `/admin` | `src/app/(protected)/(admin)/admin/page.tsx` |
-| Admin user management | Admin | Planned | Placeholder only | User table/actions/forms | `/admin/users` | `src/app/(protected)/(admin)/admin/users/page.tsx` |
-| Admin category management | Admin | Planned | Placeholder only | Category CRUD mock/backend later | `/admin/categories` | `src/app/(protected)/(admin)/admin/categories/page.tsx` |
-| Admin moderation | Admin | Planned | Placeholder only | Reports/queue/actions | `/admin/moderation` | `src/app/(protected)/(admin)/admin/moderation/page.tsx` |
+| Admin dashboard | Admin | Complete | Metric KPI cards and platform activity audit log table with responsive grid | Backend integration and dynamic queries | `/admin` | `src/app/(protected)/(admin)/admin/page.tsx` |
+| Admin user management | Admin | Complete | Interactive members table with name/email search, role filters, role badges, actions dropdown to edit role via Dialog, suspend/activate toggle, and delete account confirmation | Backend API integration | `/admin/users` | `src/app/(protected)/(admin)/admin/users/page.tsx` |
 | Admin analytics | Admin | Planned | Placeholder only | Charts/KPIs | `/admin/analytics` | `src/app/(protected)/(admin)/admin/analytics/page.tsx` |
 | Admin feedback/polls | Admin | Planned | Placeholder only | Polls/feedback lists | `/admin/feedback` | `src/app/(protected)/(admin)/admin/feedback/page.tsx` |
-| Admin announcements | Admin | Planned | Placeholder only | Announcements management | `/admin/announcements` | `src/app/(protected)/(admin)/admin/announcements/page.tsx` |
 | Backend integration | All | Missing | TODO comments and planned response shapes only | Spring Boot API, PostgreSQL, auth token flow | N/A | Future backend repo/API |
 | WebSocket realtime | Authenticated | Missing | Not implemented | Messages, notifications, typing, presence | `/messages` | Future backend/WebSocket |

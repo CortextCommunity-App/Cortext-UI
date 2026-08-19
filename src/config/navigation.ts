@@ -1,16 +1,9 @@
 import type { Icon } from "@phosphor-icons/react";
 import {
   CalendarBlank,
-  ChartBar,
-  ChatCenteredDots,
   ChatCircleDots,
   ChatsCircle,
-  ClipboardText,
-  Folders,
-  Megaphone,
-  ShieldCheck,
   SquaresFour,
-  Star,
   Trophy,
   UserGear,
 } from "@phosphor-icons/react";
@@ -60,22 +53,6 @@ export const instructorNavigation: NavigationSection[] = [
       { label: "Events & Hackathons", href: "/events", icon: CalendarBlank },
     ],
   },
-  {
-    title: "Instructor Tools",
-    items: [
-      {
-        label: "Question Assignments",
-        href: "/instructor/assignments",
-        icon: ClipboardText,
-      },
-      {
-        label: "Announcements",
-        href: "/instructor/announcements",
-        icon: Megaphone,
-      },
-      { label: "My Ratings", href: "/instructor/ratings", icon: Star },
-    ],
-  },
 ];
 
 export const adminNavigation: NavigationSection[] = [
@@ -86,21 +63,9 @@ export const adminNavigation: NavigationSection[] = [
       { label: "Messages", href: "/messages", icon: ChatCircleDots },
       { label: "User Management", href: "/admin/users", icon: UserGear },
       {
-        label: "Category Management",
-        href: "/admin/categories",
-        icon: Folders,
-      },
-      { label: "Moderation", href: "/admin/moderation", icon: ShieldCheck },
-      { label: "Analytics", href: "/admin/analytics", icon: ChartBar },
-      {
-        label: "Feedback & Polls",
-        href: "/admin/feedback",
-        icon: ChatCenteredDots,
-      },
-      {
-        label: "Announcements",
-        href: "/admin/announcements",
-        icon: Megaphone,
+        label: "Events & Hackathons",
+        href: "/events",
+        icon: CalendarBlank,
       },
     ],
   },

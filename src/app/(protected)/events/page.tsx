@@ -20,7 +20,9 @@ const CalendarWrapper = dynamic(
 
 export default function EventsPage() {
   const [viewMode, setViewMode] = useState<"calendar" | "list">("calendar");
-  const [role, setRole] = useState<string>("student");
+  const [currentUser, setCurrentUser] = useState<{ id?: string; role?: string }>({
+    role: "student",
+  });
 
   useEffect(() => {
     async function loadSession() {
@@ -28,8 +30,11 @@ export default function EventsPage() {
         const res = await fetch("/api/auth/session");
         if (res.ok) {
           const data = await res.json();
-          if (data?.user?.role) {
-            setRole(data.user.role);
+          if (data?.user) {
+            setCurrentUser({
+              id: data.user.id,
+              role: data.user.role || "student",
+            });
           }
         }
       } catch (e) {
@@ -47,7 +52,12 @@ export default function EventsPage() {
 
       {/* Interactive Calendar Component */}
       <div className="cortex-enter cortex-delay-1 relative z-10">
-        <CalendarWrapper role={role} viewMode={viewMode} setViewMode={setViewMode} />
+        <CalendarWrapper
+          role={currentUser.role || "student"}
+          userId={currentUser.id}
+          viewMode={viewMode}
+          setViewMode={setViewMode}
+        />
       </div>
     </div>
   );

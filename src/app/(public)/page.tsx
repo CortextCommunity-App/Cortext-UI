@@ -1,8 +1,6 @@
-"use client";
-
 import Image from "next/image";
 import Link from "next/link";
-import { ChatCircleDots, ChatsCircle, Code, SealCheck } from "@phosphor-icons/react";
+import { ChatCircleDots, ChatsCircle, Code, SealCheck } from "@phosphor-icons/react/dist/ssr";
 import { AnswersShowcaseSection } from "@/components/landing/AnswersShowcaseSection";
 import { BuildSection } from "@/components/landing/BuildSection";
 import { CodingChallengesSection } from "@/components/landing/CodingChallengesSection";

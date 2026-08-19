@@ -2,8 +2,7 @@ export type ProfileTabId =
   | "overview"
   | "questions"
   | "saved"
-  | "events"
-  | "achievements";
+  | "events";
 
 export type ProfileUser = {
   name: string;

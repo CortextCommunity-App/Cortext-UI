@@ -11,17 +11,17 @@ import {
   ChatCircleDots,
   CheckCircle,
   Clock,
-  Eye,
   NotePencil,
   PaperPlaneTilt,
   SealCheck,
   ShareNetwork,
-  Tag,
   Trash,
   User,
   WarningCircle,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -89,30 +89,6 @@ function getResolvedQuestionStatus(question: MockQuestion): "Unanswered" | "Answ
   }
 
   return "Unanswered";
-}
-
-function getQuestionStatusClasses(status: ReturnType<typeof getResolvedQuestionStatus>) {
-  if (status === "Accepted Answer") {
-    return "bg-[#0B3F8C] text-white";
-  }
-
-  if (status === "Answered") {
-    return "bg-[#EAF2FF] text-[#082B63]";
-  }
-
-  return "bg-[#FFF4E8] text-[#F58220]";
-}
-
-function getQuestionStatusAccent(status: ReturnType<typeof getResolvedQuestionStatus>) {
-  if (status === "Accepted Answer") {
-    return "#0B3F8C";
-  }
-
-  if (status === "Answered") {
-    return "#1E73BE";
-  }
-
-  return "#F58220";
 }
 
 function getAnswerRoleBadge(answer: MockAnswer) {
@@ -441,297 +417,251 @@ export function QuestionDetailView({
   }
 
   return (
-    <div className="cortex-enter w-full max-w-none space-y-5">
-      <div className="cortex-enter-soft flex flex-wrap items-center justify-between gap-3">
+    <div className="w-full max-w-none space-y-6">
+      {/* Back button */}
+      <div>
         <Button
           asChild
-          variant="outline"
-          className="h-11 rounded-xl border-[#E9EEF5] bg-white px-4 text-[#082B63] hover:bg-[#E9EEF5]/60"
+          variant="ghost"
+          size="sm"
+          className="h-8 -ml-2 text-muted-foreground hover:text-foreground"
         >
           <Link href="/questions">
-            <ArrowLeft size={18} />
+            <ArrowLeft size={16} className="mr-1.5" />
             <span>Back to Questions</span>
           </Link>
         </Button>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <main className="min-w-0 space-y-5">
-          <Card className="cortex-enter overflow-hidden rounded-2xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
-            <div className="h-1.5" style={{ backgroundColor: getQuestionStatusAccent(resolvedStatus) }} />
-            <CardHeader className="border-b border-[#E9EEF5] px-5 py-5">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0 space-y-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`inline-flex items-center rounded-xl px-3 py-1 text-xs font-semibold ${getQuestionStatusClasses(resolvedStatus)}`}
-                    >
-                      {resolvedStatus === "Accepted Answer" ? (
-                        <SealCheck size={14} weight="fill" className="mr-1.5" />
-                      ) : null}
-                      {resolvedStatus}
-                    </span>
-                    <span className="inline-flex items-center rounded-xl bg-[#F8FAFC] px-3 py-1 text-xs font-medium text-[#082B63]">
-                      {question.course}
-                    </span>
-                    <span className="inline-flex items-center rounded-xl bg-[#F8FAFC] px-3 py-1 text-xs font-medium text-[#082B63]">
-                      {question.topic}
-                    </span>
-                  </div>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <main className="min-w-0">
+          {/* Task 1: The Unified Question Card */}
+          <div className="bg-card border border-border shadow-sm rounded-xl p-6 md:p-8 mb-8">
+            {/* Title */}
+            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl leading-tight">
+              {question.title}
+            </h1>
 
-                  <CardTitle className="max-w-4xl break-words text-2xl font-semibold tracking-[-0.03em] text-[#082B63] sm:text-3xl">
-                    {question.title}
-                  </CardTitle>
-
-                  <div className="flex flex-wrap items-center gap-3 text-sm text-[#1F2937]/68">
-                    <div className="flex items-center gap-3">
-                      {questionAuthor ? (
-                        <Link href={`/users/${questionAuthor.username}`} className="transition hover:opacity-90">
-                          <UserAvatar
-                            name={question.authorName}
-                            imageUrl={question.authorAvatarUrl}
-                            size="md"
-                            className="h-11 w-11"
-                            fallbackClassName="text-xs font-bold"
-                          />
-                        </Link>
-                      ) : (
-                        <UserAvatar
-                          name={question.authorName}
-                          imageUrl={question.authorAvatarUrl}
-                          size="md"
-                          className="h-11 w-11"
-                          fallbackClassName="text-xs font-bold"
-                        />
-                      )}
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {questionAuthor ? (
-                            <Link
-                              href={`/users/${questionAuthor.username}`}
-                              className="font-semibold text-[#082B63] hover:text-[#0B3F8C] hover:underline"
-                            >
-                              {question.authorName}
-                            </Link>
-                          ) : (
-                            <span className="font-semibold text-[#082B63]">{question.authorName}</span>
-                          )}
-                          <span className="inline-flex items-center gap-1 rounded-full border border-[#E9EEF5] bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium text-[#082B63]">
-                            <User size={12} />
-                            {question.authorRole}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-3 text-xs text-[#1F2937]/58">
-                          <span className="inline-flex items-center gap-1">
-                            <Clock size={13} className="text-[#1E73BE]" />
-                            Asked {question.createdAt}
-                          </span>
-                          {hasEditedQuestion ? (
-                            <span className="inline-flex items-center gap-1">
-                              <NotePencil size={13} className="text-[#F58220]" />
-                              Updated {question.updatedAt}
-                            </span>
-                          ) : null}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setIsUpvoted((value) => !value)}
-                    className="h-10 rounded-xl border-[#E9EEF5] bg-white px-4 text-[#082B63] transition hover:bg-[#EAF2FF]"
-                    aria-label={isUpvoted ? "Remove upvote" : "Upvote question"}
-                  >
-                    <ArrowUp size={16} />
-                    <span>{isUpvoted ? "Upvoted" : "Upvote"}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setIsSaved((value) => !value)}
-                    className="h-10 rounded-xl border-[#E9EEF5] bg-white px-4 text-[#082B63] transition hover:bg-[#FFF8F0]"
-                    aria-label={isSaved ? "Remove saved question" : "Save question"}
-                  >
-                    <BookmarkSimple
-                      size={16}
-                      weight={isSaved ? "fill" : "regular"}
-                      className={isSaved ? "text-[#F58220]" : undefined}
-                    />
-                    <span>{isSaved ? "Saved" : "Save"}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-10 rounded-xl border-[#E9EEF5] bg-white px-4 text-[#082B63] transition hover:bg-[#E9EEF5]/60"
-                    aria-label="Share question"
-                  >
-                    <ShareNetwork size={16} />
-                    <span>Share</span>
-                  </Button>
-                </div>
-              </div>
-
-              <div className="mt-5 flex flex-wrap gap-2">
-                {question.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="inline-flex items-center gap-1 rounded-xl border border-[#E9EEF5] bg-[#F8FAFC] px-3 py-1.5 text-xs font-medium text-[#082B63]"
-                  >
-                    <Tag size={12} />
-                    {tag}
+            {/* Meta Row: [Avatar] Name • asked 2 hours ago */}
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              {questionAuthor ? (
+                <Link
+                  href={`/users/${questionAuthor.username}`}
+                  className="flex items-center gap-2 hover:opacity-90"
+                >
+                  <UserAvatar
+                    name={question.authorName}
+                    imageUrl={question.authorAvatarUrl}
+                    size="sm"
+                    className="h-6 w-6"
+                    fallbackClassName="text-[10px] font-bold"
+                  />
+                  <span className="font-semibold text-foreground hover:text-primary">
+                    {question.authorName}
                   </span>
-                ))}
+                </Link>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <UserAvatar
+                    name={question.authorName}
+                    imageUrl={question.authorAvatarUrl}
+                    size="sm"
+                    className="h-6 w-6"
+                    fallbackClassName="text-[10px] font-bold"
+                  />
+                  <span className="font-semibold text-foreground">
+                    {question.authorName}
+                  </span>
+                </div>
+              )}
+              <span>•</span>
+              <span>asked {question.createdAt}</span>
+              {hasEditedQuestion ? (
+                <>
+                  <span>•</span>
+                  <span>updated {question.updatedAt}</span>
+                </>
+              ) : null}
+              {resolvedStatus === "Accepted Answer" ? (
+                <>
+                  <span>•</span>
+                  <span className="inline-flex items-center gap-1 font-medium text-primary">
+                    <SealCheck size={13} weight="fill" />
+                    Resolved
+                  </span>
+                </>
+              ) : null}
+            </div>
+
+            {/* Task 2: Question Body (max-w-4xl leading-relaxed) */}
+            <div className="max-w-4xl pt-5 text-[15px] leading-relaxed text-foreground/90">
+              <MarkdownPreview source={question.content} className="bg-transparent" />
+            </div>
+
+            {/* Task 3: Tags (shadcn/ui Badge in flex flex-wrap gap-2 mt-6 mb-6) */}
+            <div className="flex flex-wrap gap-2 mt-6 mb-6">
+              {question.tags.map((tag) => (
+                <Badge
+                  key={tag}
+                  variant="secondary"
+                  className="font-normal text-muted-foreground hover:text-foreground"
+                >
+                  {tag}
+                </Badge>
+              ))}
+            </div>
+
+            {/* Task 4: Separator right above the action bar */}
+            <Separator className="my-4" />
+
+            {/* Action Bar (Upvote, Answer, Saved, Share, Edit) */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsUpvoted((value) => !value)}
+                  className={`h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground ${
+                    isUpvoted ? "text-primary font-semibold" : ""
+                  }`}
+                  aria-label={isUpvoted ? "Remove upvote" : "Upvote question"}
+                >
+                  <ArrowUp size={15} className="mr-1" />
+                  <span>Upvote ({question.upvotesCount + (isUpvoted ? 1 : 0)})</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  asChild
+                  className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <a href="#answers-section">
+                    <ChatCircleDots size={15} className="mr-1" />
+                    <span>Answer</span>
+                  </a>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsSaved((value) => !value)}
+                  className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                  aria-label={isSaved ? "Remove saved question" : "Save question"}
+                >
+                  <BookmarkSimple
+                    size={15}
+                    weight={isSaved ? "fill" : "regular"}
+                    className={`mr-1 ${isSaved ? "text-orange-500" : ""}`}
+                  />
+                  <span>{isSaved ? "Saved" : "Save"}</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    if (navigator.clipboard) {
+                      navigator.clipboard.writeText(window.location.href);
+                      sileo.success({ title: "Link copied to clipboard" });
+                    }
+                  }}
+                  className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                  aria-label="Share question"
+                >
+                  <ShareNetwork size={15} className="mr-1" />
+                  <span>Share</span>
+                </Button>
               </div>
-            </CardHeader>
 
-            <CardContent className="space-y-5 px-5 py-5">
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-2xl border border-[#E9EEF5] bg-[#F8FAFC] px-4 py-3">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]/60">
-                    Votes
-                  </p>
-                  <p className="mt-2 flex items-center gap-2 text-lg font-semibold text-[#082B63]">
-                    <ArrowUp size={18} className="text-[#1E73BE]" />
-                    {question.upvotesCount}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-[#E9EEF5] bg-[#F8FAFC] px-4 py-3">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]/60">
-                    Views
-                  </p>
-                  <p className="mt-2 flex items-center gap-2 text-lg font-semibold text-[#082B63]">
-                    <Eye size={18} className="text-[#1E73BE]" />
-                    {question.viewsCount}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-[#E9EEF5] bg-[#F8FAFC] px-4 py-3">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]/60">
-                    Answers
-                  </p>
-                  <p className="mt-2 flex items-center gap-2 text-lg font-semibold text-[#082B63]">
-                    <ChatCircleDots size={18} className="text-[#1E73BE]" />
-                    {answerCount}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-[#E9EEF5] bg-[#F8FAFC] px-4 py-3">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]/60">
-                    Status
-                  </p>
-                  <p className="mt-2 flex items-center gap-2 text-lg font-semibold text-[#082B63]">
-                    <SealCheck size={18} className="text-[#0B3F8C]" />
-                    {resolvedStatus}
-                  </p>
-                </div>
-              </div>
-
-              <MarkdownPreview source={question.content} className="bg-white" />
-
+              {/* Owner Actions */}
               {canEditQuestion ? (
-                <div className="rounded-2xl border border-[#E9EEF5] bg-[#F8FAFC] px-4 py-4">
-                  <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                    <div>
-                      <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]">
-                        Owner Actions
-                      </h2>
-                      <p className="mt-1 text-sm text-[#1F2937]/68">
-                        Manage this question from the local demo discussion.
-                      </p>
-                    </div>
+                <div className="flex items-center gap-1">
+                  <Button
+                    asChild
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    <Link href={`/questions/${question.id}/edit`}>
+                      <NotePencil size={15} className="mr-1" />
+                      <span>Edit</span>
+                    </Link>
+                  </Button>
 
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        asChild
-                        variant="outline"
-                        className="h-10 rounded-xl border-[#E9EEF5] bg-white px-4 text-[#082B63] transition hover:bg-[#E9EEF5]/60"
-                      >
-                        <Link href={`/questions/${question.id}/edit`}>
-                          <NotePencil size={16} />
-                          <span>Edit Question</span>
-                        </Link>
-                      </Button>
-
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={!canDeleteQuestion}
-                        onClick={() => setQuestionDeleteOpen(true)}
-                        className="h-10 rounded-xl border-[#F5D0D0] bg-white px-4 text-[#B42318] transition hover:bg-[#FFF5F5] disabled:cursor-not-allowed disabled:border-[#E9EEF5] disabled:text-[#1F2937]/45"
-                        aria-label="Delete question"
-                      >
-                        <Trash size={16} />
-                        <span>Delete Question</span>
-                      </Button>
-                    </div>
-                  </div>
-
-                  {!canDeleteQuestion ? (
-                    <p className="mt-3 text-xs text-[#1F2937]/58">
-                      Seed questions are read-only in this demo and cannot be deleted safely.
-                    </p>
+                  {canDeleteQuestion ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setQuestionDeleteOpen(true)}
+                      className="h-8 px-2.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      aria-label="Delete question"
+                    >
+                      <Trash size={15} className="mr-1" />
+                      <span>Delete</span>
+                    </Button>
                   ) : null}
                 </div>
               ) : null}
-            </CardContent>
-          </Card>
+            </div>
+          </div>
 
-          <Card className="cortex-enter cortex-delay-1 rounded-2xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
-            <CardHeader className="border-b border-[#E9EEF5] px-5 py-5">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <CardTitle className="text-xl font-semibold text-[#082B63]">
-                    Answers
-                  </CardTitle>
-                  <p className="mt-1 text-sm text-[#1F2937]/68">
-                    {answerCount} {answerCount === 1 ? "answer" : "answers"} in this discussion
-                  </p>
+          {/* Answers Section */}
+          <div id="answers-section" className="space-y-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-xl font-bold text-foreground">
+                  {answerCount} {answerCount === 1 ? "Answer" : "Answers"}
+                </h2>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className="hidden rounded-lg bg-muted/60 p-0.5 sm:flex">
+                  {[
+                    { id: "top", label: "Top" },
+                    { id: "newest", label: "Newest" },
+                  ].map((item) => (
+                    <Button
+                      key={item.id}
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setAnswerSortMode(item.id as AnswerSortMode)}
+                      className={`h-7 px-3 text-xs font-medium ${
+                        answerSortMode === item.id
+                          ? "bg-background text-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                      aria-pressed={answerSortMode === item.id}
+                    >
+                      {item.label}
+                    </Button>
+                  ))}
                 </div>
 
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <div className="hidden rounded-2xl border border-[#E9EEF5] bg-[#F8FAFC] p-1 sm:flex">
-                    {[
-                      { id: "top", label: "Top" },
-                      { id: "newest", label: "Newest" },
-                    ].map((item) => (
-                      <Button
-                        key={item.id}
-                        type="button"
-                        variant="ghost"
-                        onClick={() => setAnswerSortMode(item.id as AnswerSortMode)}
-                        className={`h-9 rounded-xl px-4 text-sm ${
-                          answerSortMode === item.id
-                            ? "bg-white text-[#082B63] shadow-sm"
-                            : "text-[#1F2937]/68 hover:bg-white/80 hover:text-[#082B63]"
-                        }`}
-                        aria-pressed={answerSortMode === item.id}
-                      >
-                        {item.label}
-                      </Button>
-                    ))}
-                  </div>
-
-                  <div className="sm:hidden">
-                    <Select
-                      value={answerSortMode}
-                      onValueChange={(value) => setAnswerSortMode(value as AnswerSortMode)}
-                    >
-                      <SelectTrigger className="h-10 min-w-[160px] rounded-xl border-[#E9EEF5] bg-white text-[#082B63]">
-                        <SelectValue placeholder="Sort answers" />
-                      </SelectTrigger>
-                      <SelectContent className="rounded-xl border border-[#E9EEF5] bg-white p-1 shadow-xl">
-                        <SelectItem value="top">Top</SelectItem>
-                        <SelectItem value="newest">Newest</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                <div className="sm:hidden">
+                  <Select
+                    value={answerSortMode}
+                    onValueChange={(value) => setAnswerSortMode(value as AnswerSortMode)}
+                  >
+                    <SelectTrigger className="h-8 min-w-[130px] rounded-lg text-xs">
+                      <SelectValue placeholder="Sort answers" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="top">Top</SelectItem>
+                      <SelectItem value="newest">Newest</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
-            </CardHeader>
+            </div>
 
-            <CardContent className="space-y-4 px-5 py-5">
+            <div className="space-y-4">
               {sortedAnswers.length > 0 ? (
                 sortedAnswers.map((answer, index) => {
                   const roleBadge = getAnswerRoleBadge(answer);
@@ -928,8 +858,8 @@ export function QuestionDetailView({
                   </CardContent>
                 </Card>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </div>
 
           <Card className="cortex-enter cortex-delay-2 rounded-2xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
             <CardHeader className="border-b border-[#E9EEF5] px-5 py-5">
@@ -966,103 +896,42 @@ export function QuestionDetailView({
           </Card>
         </main>
 
-        <aside className="min-w-0 space-y-5">
-          <Card className="cortex-enter cortex-delay-1 rounded-2xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
-            <CardHeader className="border-b border-[#E9EEF5] px-5 py-5">
-              <CardTitle className="text-lg font-semibold text-[#082B63]">
-                Question Summary
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 px-5 py-5 text-sm text-[#1F2937]/72">
-              <div className="rounded-xl border border-[#E9EEF5] bg-[#F8FAFC] px-4 py-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]/60">
-                  Status
-                </p>
-                <p className="mt-2 font-semibold text-[#082B63]">{resolvedStatus}</p>
-              </div>
-              <div className="rounded-xl border border-[#E9EEF5] bg-[#F8FAFC] px-4 py-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]/60">
-                  Asked
-                </p>
-                <p className="mt-2 font-semibold text-[#082B63]">{question.createdAt}</p>
-              </div>
-              <div className="rounded-xl border border-[#E9EEF5] bg-[#F8FAFC] px-4 py-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]/60">
-                  Last updated
-                </p>
-                <p className="mt-2 font-semibold text-[#082B63]">
-                  {hasEditedQuestion ? question.updatedAt : "Not edited yet"}
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl border border-[#E9EEF5] bg-[#F8FAFC] px-4 py-3">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]/60">
-                    Views
-                  </p>
-                  <p className="mt-2 font-semibold text-[#082B63]">{question.viewsCount}</p>
-                </div>
-                <div className="rounded-xl border border-[#E9EEF5] bg-[#F8FAFC] px-4 py-3">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]/60">
-                    Answers
-                  </p>
-                  <p className="mt-2 font-semibold text-[#082B63]">{answerCount}</p>
-                </div>
-              </div>
-              <div className="rounded-xl border border-[#E9EEF5] bg-[#F8FAFC] px-4 py-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]/60">
-                  Tags
-                </p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {question.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-xl border border-[#E9EEF5] bg-white px-3 py-1 text-xs font-medium text-[#082B63]"
-                    >
-                      {tag}
-                    </span>
+        <aside className="hidden lg:block min-w-0 space-y-6 text-foreground">
+          {/* Related Topics — Borderless list */}
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Related Topics
+            </h3>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {relatedTopics.map((topic) => (
+                <span
+                  key={topic}
+                  className="rounded-md bg-muted/60 px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  {topic}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Soft Community Tips Callout */}
+          <div className="rounded-xl bg-amber-500/10 p-4 text-amber-900 dark:text-amber-200">
+            <div className="flex items-start gap-2.5">
+              <WarningCircle size={18} weight="fill" className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+              <div className="space-y-1">
+                <h4 className="text-xs font-bold uppercase tracking-wider">
+                  Community Tips
+                </h4>
+                <div className="space-y-1.5 pt-1">
+                  {communityTips.map((tip) => (
+                    <p key={tip} className="text-xs leading-relaxed opacity-90">
+                      • {tip}
+                    </p>
                   ))}
                 </div>
               </div>
-            </CardContent>
-          </Card>
-
-          <Card className="cortex-enter cortex-delay-2 rounded-2xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
-            <CardHeader className="border-b border-[#E9EEF5] px-5 py-5">
-              <CardTitle className="text-lg font-semibold text-[#082B63]">
-                Related Topics
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 px-5 py-5">
-              <div className="flex flex-wrap gap-2">
-                {relatedTopics.map((topic) => (
-                  <span
-                    key={topic}
-                    className="rounded-xl border border-[#E9EEF5] bg-[#F8FAFC] px-3 py-1.5 text-xs font-medium text-[#082B63]"
-                  >
-                    {topic}
-                  </span>
-                ))}
-              </div>
-
-              <div className="rounded-2xl border border-[#FFF0E0] bg-[#FFF8F0] px-4 py-4">
-                <div className="flex items-start gap-3">
-                  <div className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#F58220]">
-                    <WarningCircle size={18} weight="fill" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-semibold text-[#082B63]">Community tips</h3>
-                    <div className="mt-2 space-y-2">
-                      {communityTips.map((tip) => (
-                        <p key={tip} className="text-sm leading-6 text-[#1F2937]/72">
-                          {tip}
-                        </p>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         </aside>
       </div>
 

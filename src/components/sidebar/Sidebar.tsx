@@ -162,11 +162,11 @@ export function Sidebar({
       </Button>
 
       <div className={cn("shrink-0", effectiveCollapsed ? "lg:px-4 lg:py-6 px-6 py-5" : "px-6 py-5")}>
-        <div className={cn("flex", effectiveCollapsed ? "lg:justify-center justify-start" : "justify-start")}>
+        <div className={cn("flex items-center", effectiveCollapsed ? "lg:justify-center justify-start" : "justify-start")}>
           <CortexLogo
             size="md"
             variant={effectiveCollapsed ? "icon" : "full"}
-            className={cn(effectiveCollapsed ? "lg:mx-auto" : "max-w-[117px]", "max-lg:max-w-[117px]")}
+            className={cn(effectiveCollapsed && "lg:mx-auto")}
           />
         </div>
       </div>
