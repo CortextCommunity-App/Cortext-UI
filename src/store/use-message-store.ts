@@ -10,6 +10,7 @@ import {
   type MockChatMessage,
   type MockConversation,
   type MockMessageAttachment,
+  type MockMessageReaction,
   type MockMessageType,
 } from "@/data/mock-messages";
 
@@ -61,11 +62,33 @@ type MessageStore = {
     memberId: string,
     actorId: string,
   ) => MockConversation | null;
+  leaveGroupConversation: (
+    conversationId: string,
+    userId: string,
+  ) => MockConversation | null;
+  deleteGroupConversation: (
+    conversationId: string,
+    actorId: string,
+  ) => boolean;
+  deleteConversation: (
+    conversationId: string,
+  ) => boolean;
+  addSystemMessage: (
+    conversationId: string,
+    content: string,
+  ) => MockChatMessage | null;
+  toggleReaction: (
+    conversationId: string,
+    messageId: string,
+    emoji: string,
+    userId: string,
+  ) => void;
   selectConversation: (conversationId: string, userId: string) => void;
   markConversationRead: (conversationId: string, userId: string) => void;
   getConversationMessages: (conversationId: string) => MockChatMessage[];
   getTotalUnreadCount: (userId: string) => number;
   searchConversations: (query: string, userId: string) => MockConversation[];
+  initializeMessages: (currentUser: { id: string } | string) => void;
   resetMessages: () => void;
 };
 
@@ -272,6 +295,7 @@ export const useMessageStore = create<MessageStore>()(
           topic: trimmedTopic,
           avatarUrl: avatarUrl?.trim() || undefined,
           createdBy,
+          ownerId: createdBy,
           createdAt: now.toISOString(),
           createdAtTimestamp: timestamp,
           updatedAt: now.toISOString(),
@@ -512,6 +536,203 @@ export const useMessageStore = create<MessageStore>()(
 
         return updatedConversation;
       },
+      leaveGroupConversation: (conversationId, userId) => {
+        let updatedConversation: MockConversation | null = null;
+
+        set((state) => ({
+          conversations: state.conversations
+            .map((conversation) => {
+              if (
+                conversation.id !== conversationId ||
+                conversation.type !== "group" ||
+                !conversation.participantIds.includes(userId)
+              ) {
+                return conversation;
+              }
+
+              const participantIds = conversation.participantIds.filter(
+                (participantId) => participantId !== userId,
+              );
+              const unreadByUserId = Object.fromEntries(
+                Object.entries(conversation.unreadByUserId).filter(
+                  ([participantId]) => participantId !== userId,
+                ),
+              );
+
+              updatedConversation = {
+                ...conversation,
+                participantIds,
+                unreadByUserId,
+                updatedAt: new Date().toISOString(),
+                updatedAtTimestamp: Date.now(),
+                searchText: buildConversationSearchText(participantIds, conversation.topic, [
+                  conversation.title,
+                  conversation.description,
+                  "group chat",
+                ]),
+              };
+
+              return updatedConversation;
+            })
+            .sort(sortConversations),
+        }));
+
+        return updatedConversation;
+      },
+      deleteGroupConversation: (conversationId) => {
+        set((state) => ({
+          conversations: state.conversations.filter(
+            (conversation) => conversation.id !== conversationId,
+          ),
+          messagesByConversation: Object.fromEntries(
+            Object.entries(state.messagesByConversation).filter(
+              ([id]) => id !== conversationId,
+            ),
+          ),
+        }));
+        return true;
+      },
+      deleteConversation: (conversationId) => {
+        set((state) => ({
+          conversations: state.conversations.filter(
+            (conversation) => conversation.id !== conversationId,
+          ),
+          messagesByConversation: Object.fromEntries(
+            Object.entries(state.messagesByConversation).filter(
+              ([id]) => id !== conversationId,
+            ),
+          ),
+          selectedConversationByUserId: Object.fromEntries(
+            Object.entries(state.selectedConversationByUserId).map(([userId, id]) => [
+              userId,
+              id === conversationId ? null : id,
+            ]),
+          ),
+        }));
+        return true;
+      },
+      addSystemMessage: (conversationId, content) => {
+        const timestamp = new Date().toISOString();
+        const timestampMs = Date.now();
+        const systemMessage: MockChatMessage = {
+          id: `sys-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          conversationId,
+          senderId: "system",
+          body: content,
+          content,
+          createdAt: timestamp,
+          createdAtTimestamp: timestampMs,
+          status: "delivered",
+          type: "system",
+        };
+
+        set((state) => {
+          const currentMessages = state.messagesByConversation[conversationId] ?? [];
+          return {
+            messagesByConversation: {
+              ...state.messagesByConversation,
+              [conversationId]: [...currentMessages, systemMessage],
+            },
+            conversations: state.conversations
+              .map((conv) => {
+                if (conv.id !== conversationId) return conv;
+                return {
+                  ...conv,
+                  lastMessage: content,
+                  lastMessageAt: timestamp,
+                  lastMessageAtTimestamp: timestampMs,
+                  updatedAt: timestamp,
+                  updatedAtTimestamp: timestampMs,
+                };
+              })
+              .sort(sortConversations),
+          };
+        });
+
+        return systemMessage;
+      },
+      toggleReaction: (conversationId, messageId, emoji, userId) => {
+        set((state) => {
+          const currentMessages = state.messagesByConversation[conversationId] ?? [];
+          const updatedMessages = currentMessages.map((msg) => {
+            if (msg.id !== messageId) return msg;
+
+            const existingReactions = msg.reactions ?? [];
+            const previousReaction = existingReactions.find((r) => r.userIds.includes(userId));
+
+            let newReactions: MockMessageReaction[];
+
+            if (previousReaction && previousReaction.emoji === emoji) {
+              // 1. Toggle off: clicked exact same emoji -> remove reaction
+              newReactions = existingReactions
+                .map((r) => {
+                  if (r.emoji !== emoji) return r;
+                  const updatedUserIds = r.userIds.filter((id) => id !== userId);
+                  return {
+                    ...r,
+                    count: updatedUserIds.length,
+                    userIds: updatedUserIds,
+                  };
+                })
+                .filter((r) => r.count > 0);
+            } else if (previousReaction && previousReaction.emoji !== emoji) {
+              // 2. Swap: clicked different emoji -> remove from old emoji, add to new emoji
+              const cleanedReactions = existingReactions
+                .map((r) => {
+                  if (r.emoji !== previousReaction.emoji) return r;
+                  const updatedUserIds = r.userIds.filter((id) => id !== userId);
+                  return {
+                    ...r,
+                    count: updatedUserIds.length,
+                    userIds: updatedUserIds,
+                  };
+                })
+                .filter((r) => r.count > 0);
+
+              const targetIndex = cleanedReactions.findIndex((r) => r.emoji === emoji);
+              if (targetIndex > -1) {
+                newReactions = cleanedReactions.map((r, idx) =>
+                  idx === targetIndex
+                    ? { ...r, count: r.count + 1, userIds: [...r.userIds, userId] }
+                    : r,
+                );
+              } else {
+                newReactions = [
+                  ...cleanedReactions,
+                  { emoji, count: 1, userIds: [userId] },
+                ];
+              }
+            } else {
+              // 3. Add: user had not reacted to this message yet
+              const targetIndex = existingReactions.findIndex((r) => r.emoji === emoji);
+              if (targetIndex > -1) {
+                newReactions = existingReactions.map((r, idx) =>
+                  idx === targetIndex
+                    ? { ...r, count: r.count + 1, userIds: [...r.userIds, userId] }
+                    : r,
+                );
+              } else {
+                newReactions = [
+                  ...existingReactions,
+                  { emoji, count: 1, userIds: [userId] },
+                ];
+              }
+            }
+
+            return {
+              ...msg,
+              reactions: newReactions,
+            };
+          });
+
+          return {
+            messagesByConversation: {
+              ...state.messagesByConversation,
+              [conversationId]: updatedMessages,
+            },
+          };
+        });
+      },
       selectConversation: (conversationId, userId) => {
         set((state) => ({
           selectedConversationByUserId: {
@@ -544,7 +765,18 @@ export const useMessageStore = create<MessageStore>()(
       searchConversations: (query, userId) => {
         const normalizedQuery = query.trim().toLowerCase();
         const scopedConversations = get().conversations
-          .filter((conversation) => conversation.participantIds.includes(userId))
+          .filter((conversation) => {
+            if (!conversation.participantIds.includes(userId)) {
+              return false;
+            }
+            if (conversation.type === "direct") {
+              const otherParticipant = conversation.participantIds.find((id) => id !== userId);
+              if (!otherParticipant) {
+                return false;
+              }
+            }
+            return true;
+          })
           .sort(sortConversations);
 
         if (!normalizedQuery) {
@@ -557,6 +789,18 @@ export const useMessageStore = create<MessageStore>()(
           return [conversation.searchText, preview.toLowerCase()]
             .join(" ")
             .includes(normalizedQuery);
+        });
+      },
+      initializeMessages: (currentUser) => {
+        const userId = typeof currentUser === "string" ? currentUser : currentUser?.id;
+        set((state) => {
+          if (!state.conversations || state.conversations.length === 0) {
+            return getSeedState();
+          }
+          if (userId && !state.selectedConversationByUserId[userId]) {
+            return state;
+          }
+          return state;
         });
       },
       resetMessages: () => set(getSeedState()),

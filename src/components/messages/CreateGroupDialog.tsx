@@ -1,7 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Check, MagnifyingGlass, UsersThree, X } from "@phosphor-icons/react";
+/* eslint-disable @next/next/no-img-element */
+
+import { useMemo, useState, useRef } from "react";
+import { MagnifyingGlass, UsersThree, X } from "@phosphor-icons/react";
+import { Camera, X as CloseIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -31,13 +34,12 @@ type CreateGroupDialogProps = {
   }) => boolean;
 };
 
-const groupAvatarOptions = [
-  { id: "avatar-web", label: "Web Studio", imageUrl: "/avatars/instructor-web.svg" },
-  { id: "avatar-backend", label: "Backend Lab", imageUrl: "/avatars/instructor-backend.svg" },
-  { id: "avatar-data", label: "Data Crew", imageUrl: "/avatars/instructor-database.svg" },
-  { id: "avatar-next", label: "Next Squad", imageUrl: "/avatars/student-next.svg" },
-  { id: "avatar-java", label: "Java Team", imageUrl: "/avatars/student-java.svg" },
-  { id: "avatar-design", label: "Design Group", imageUrl: "/avatars/student-design.svg" },
+const presetAvatarColors = [
+  { id: "preset-blue", label: "Blue", bg: "bg-blue-500", url: "/avatars/student-next.svg" },
+  { id: "preset-emerald", label: "Emerald", bg: "bg-emerald-500", url: "/avatars/student-design.svg" },
+  { id: "preset-purple", label: "Purple", bg: "bg-purple-500", url: "/avatars/instructor-database.svg" },
+  { id: "preset-amber", label: "Amber", bg: "bg-amber-500", url: "/avatars/instructor-backend.svg" },
+  { id: "preset-rose", label: "Rose", bg: "bg-rose-500", url: "/avatars/instructor-web.svg" },
 ] as const;
 
 export function CreateGroupDialog({
@@ -52,10 +54,11 @@ export function CreateGroupDialog({
   const [groupTopic, setGroupTopic] = useState("");
   const [groupMemberQuery, setGroupMemberQuery] = useState("");
   const [selectedGroupMemberIds, setSelectedGroupMemberIds] = useState<string[]>([]);
-  const [selectedAvatarUrl, setSelectedAvatarUrl] = useState<string>(
-    groupAvatarOptions[0].imageUrl,
-  );
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [createGroupError, setCreateGroupError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const filteredAvailableGroupMembers = useMemo(() => {
     const normalizedQuery = groupMemberQuery.trim().toLowerCase();
@@ -76,6 +79,50 @@ export function CreateGroupDialog({
     });
   }, [availableUsers, groupMemberQuery, selectedGroupMemberIds]);
 
+  function handleFileSelect(file: File) {
+    if (!file || !file.type.startsWith("image/")) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const result = e.target?.result as string;
+      setAvatarPreview(result);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (file) {
+      handleFileSelect(file);
+    }
+  }
+
+  function handleDrop(e: React.DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      handleFileSelect(file);
+    }
+  }
+
+  function handleDragOver(e: React.DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setIsDragging(true);
+  }
+
+  function handleDragLeave(e: React.DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setIsDragging(false);
+  }
+
+  function handleClearAvatar(e: React.MouseEvent) {
+    e.stopPropagation();
+    setAvatarPreview(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }
+
   function handleToggleCreateGroupMember(memberId: string) {
     setSelectedGroupMemberIds((currentIds) =>
       currentIds.includes(memberId)
@@ -91,8 +138,12 @@ export function CreateGroupDialog({
     setGroupTopic("");
     setGroupMemberQuery("");
     setSelectedGroupMemberIds([]);
-    setSelectedAvatarUrl(groupAvatarOptions[0].imageUrl);
+    setAvatarPreview(null);
     setCreateGroupError(null);
+    setIsDragging(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
   }
 
   function handleOpenChange(nextOpen: boolean) {
@@ -118,7 +169,7 @@ export function CreateGroupDialog({
       title: groupTitle,
       description: groupDescription,
       topic: groupTopic,
-      avatarUrl: selectedAvatarUrl,
+      avatarUrl: avatarPreview || undefined,
       memberIds: selectedGroupMemberIds,
     });
 
@@ -145,56 +196,92 @@ export function CreateGroupDialog({
             <div className="grid h-full min-h-0 gap-0 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
               <div className="scrollbar-hide min-h-0 overflow-y-auto border-b border-[#E9EEF5] px-5 py-4 lg:border-b-0 lg:border-r lg:px-6">
                 <div className="space-y-4">
+                  {/* Group Avatar Section */}
                   <div className="space-y-3">
-                    <Label>Group avatar</Label>
-                    <div className="flex items-center gap-3 rounded-[22px] border border-[#E3ECF8] bg-[linear-gradient(180deg,#FFFFFF_0%,#F6FAFF_100%)] p-3.5">
-                      <UserAvatar
-                        name={groupTitle.trim() || "Group chat"}
-                        imageUrl={selectedAvatarUrl}
-                        size="lg"
-                        className="h-14 w-14 ring-2 ring-white shadow-[0_10px_24px_rgba(8,43,99,0.10)]"
-                        fallbackClassName="text-sm font-bold"
-                      />
-                      <div>
-                        <p className="text-sm font-semibold text-[#082B63]">
-                          {groupTitle.trim() || "New group chat"}
-                        </p>
-                        <p className="mt-1 text-xs leading-5 text-[#1F2937]/58">
-                          Visible in the conversation list and the chat header.
-                        </p>
-                      </div>
-                    </div>
+                    <Label className="text-sm font-semibold text-[#082B63]">Group avatar</Label>
 
-                    <div className="grid grid-cols-3 gap-2.5">
-                      {groupAvatarOptions.map((option) => (
-                        <button
-                          key={option.id}
-                          type="button"
-                          onClick={() => setSelectedAvatarUrl(option.imageUrl)}
-                          className={cn(
-                            "relative rounded-[20px] border p-2.5 text-left transition hover:border-[#D7E4F5] hover:bg-[#FBFDFF]",
-                            selectedAvatarUrl === option.imageUrl
-                              ? "border-[#0B3F8C] bg-[#EEF5FF] shadow-[0_12px_24px_rgba(11,63,140,0.08)]"
-                              : "border-[#E7EEF8] bg-white",
-                          )}
-                        >
-                          <UserAvatar
-                            name={option.label}
-                            imageUrl={option.imageUrl}
-                            size="md"
-                            className="h-10 w-10"
-                            fallbackClassName="text-xs font-bold"
-                          />
-                          <p className="mt-2.5 text-xs font-semibold text-[#082B63]">
-                            {option.label}
-                          </p>
-                          {selectedAvatarUrl === option.imageUrl ? (
-                            <span className="absolute right-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#0B3F8C] text-white">
-                              <Check size={12} weight="bold" />
+                    <div className="flex flex-col items-center justify-center rounded-[22px] border border-[#E3ECF8] bg-[linear-gradient(180deg,#FFFFFF_0%,#F6FAFF_100%)] p-5">
+                      {/* Centered Circular Dropzone / Preview */}
+                      <div className="relative">
+                        {avatarPreview ? (
+                          <div className="relative h-24 w-24">
+                            <img
+                              src={avatarPreview}
+                              alt="Group avatar preview"
+                              className="h-full w-full rounded-full object-cover ring-2 ring-[#0B3F8C]/20 shadow-sm"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleClearAvatar}
+                              className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#082B63] text-white shadow-md transition-colors hover:bg-destructive"
+                              aria-label="Clear image"
+                            >
+                              <CloseIcon className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => fileInputRef.current?.click()}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") fileInputRef.current?.click();
+                            }}
+                            onDrop={handleDrop}
+                            onDragOver={handleDragOver}
+                            onDragLeave={handleDragLeave}
+                            className={cn(
+                              "w-24 h-24 rounded-full border-2 border-dashed border-border bg-muted/50 flex flex-col items-center justify-center cursor-pointer hover:bg-muted transition-colors",
+                              isDragging && "border-[#0B3F8C] bg-[#EEF5FF]",
+                            )}
+                          >
+                            <Camera className="h-6 w-6 text-muted-foreground" />
+                            <span className="mt-1 text-[11px] font-medium text-muted-foreground">
+                              Upload
                             </span>
-                          ) : null}
-                        </button>
-                      ))}
+                          </div>
+                        )}
+
+                        {/* Hidden file input */}
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={handleFileChange}
+                        />
+                      </div>
+
+                      <p className="mt-2 text-center text-xs text-[#1F2937]/58">
+                        Drag and drop an image or click to upload
+                      </p>
+
+                      {/* Quick-select fallback preset avatars */}
+                      <div className="mt-3 flex items-center gap-2">
+                        <span className="text-[11px] font-medium text-[#1F2937]/60">Preset:</span>
+                        <div className="flex items-center gap-1.5">
+                          {presetAvatarColors.map((preset) => (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              onClick={() => setAvatarPreview(preset.url)}
+                              className={cn(
+                                "relative h-7 w-7 rounded-full p-0.5 transition hover:scale-105",
+                                avatarPreview === preset.url
+                                  ? "ring-2 ring-[#0B3F8C] ring-offset-1"
+                                  : "opacity-70 hover:opacity-100",
+                              )}
+                              title={preset.label}
+                            >
+                              <img
+                                src={preset.url}
+                                alt={preset.label}
+                                className="h-full w-full rounded-full object-cover"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     </div>
                   </div>
 

@@ -23,8 +23,20 @@ import {
   VideoCamera,
   X,
 } from "@phosphor-icons/react";
+import { MoreVertical, LogOut, Trash, SmilePlus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { CreateGroupDialog } from "@/components/messages/CreateGroupDialog";
@@ -45,6 +57,7 @@ const MAX_ATTACHMENTS = 5;
 const MAX_IMAGE_SIZE_BYTES = 2 * 1024 * 1024;
 const MAX_VIDEO_SIZE_BYTES = 5 * 1024 * 1024;
 const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024;
+const QUICK_REACTION_EMOJIS = ["👍", "❤️", "😂", "😲", "🙏"] as const;
 
 type MessagesWorkspaceProps = {
   currentUser: Pick<
@@ -186,18 +199,16 @@ function revokeAttachmentPreview(attachment: MockMessageAttachment) {
   }
 }
 
-function getMessageBubbleTone(isMine: boolean) {
-  return isMine
+function getMessageBubbleTone(isOwnMessage: boolean) {
+  return isOwnMessage
     ? {
-        bubbleClassName:
-          "bg-primary text-primary-foreground",
-        cardClassName:
-          "border border-white/12 bg-white/10 text-white",
-        metaClassName: "text-primary-foreground/75",
+        bubbleClassName: "bg-black text-white dark:bg-zinc-900 dark:text-zinc-50 shadow-xs",
+        cardClassName: "border border-white/15 bg-white/10 text-white",
+        metaClassName: "text-white/75",
       }
     : {
-        bubbleClassName: "bg-card text-card-foreground shadow-sm border border-border",
-        cardClassName: "border border-border bg-muted text-[#082B63]",
+        bubbleClassName: "bg-muted text-foreground border border-border/60 shadow-xs",
+        cardClassName: "border border-border bg-background text-foreground",
         metaClassName: "text-muted-foreground",
       };
 }
@@ -207,9 +218,10 @@ function getConversationPartner(conversation: MockConversation, currentUserId: s
     return null;
   }
 
-  const partnerId =
-    conversation.participantIds.find((participantId) => participantId !== currentUserId) ??
-    currentUserId;
+  const partnerId = conversation.participantIds.find((participantId) => participantId !== currentUserId);
+  if (!partnerId) {
+    return null;
+  }
 
   return getMockUserById(partnerId);
 }
@@ -533,6 +545,12 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
   const selectConversation = useMessageStore((state) => state.selectConversation);
   const sendMessage = useMessageStore((state) => state.sendMessage);
   const createGroupConversation = useMessageStore((state) => state.createGroupConversation);
+  const leaveGroupConversation = useMessageStore((state) => state.leaveGroupConversation);
+  const deleteGroupConversation = useMessageStore((state) => state.deleteGroupConversation);
+  const deleteConversation = useMessageStore((state) => state.deleteConversation);
+  const addSystemMessage = useMessageStore((state) => state.addSystemMessage);
+  const toggleReaction = useMessageStore((state) => state.toggleReaction);
+  const initializeMessages = useMessageStore((state) => state.initializeMessages);
   const recordGroupCreated = useReputationStore((state) => state.recordGroupCreated);
   const recordMessageSent = useReputationStore((state) => state.recordMessageSent);
   const addNotification = useNotificationStore((state) => state.addNotification);
@@ -551,7 +569,8 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
     useMessageStore.persist.rehydrate();
     useReputationStore.persist.rehydrate();
     useNotificationStore.persist.rehydrate();
-  }, []);
+    initializeMessages(currentUser.id);
+  }, [currentUser.id, initializeMessages]);
 
   useEffect(() => {
     draftAttachmentsRef.current = draftAttachments;
@@ -566,7 +585,18 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
   const userConversations = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     const scopedConversations = conversations
-      .filter((conversation) => conversation.participantIds.includes(currentUser.id))
+      .filter((conversation) => {
+        if (!conversation.participantIds.includes(currentUser.id)) {
+          return false;
+        }
+        if (conversation.type === "direct") {
+          const otherParticipant = conversation.participantIds.find((id) => id !== currentUser.id);
+          if (!otherParticipant) {
+            return false;
+          }
+        }
+        return true;
+      })
       .sort((left, right) => {
         if (Boolean(left.isPinned) !== Boolean(right.isPinned)) {
           return left.isPinned ? -1 : 1;
@@ -835,6 +865,55 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
     });
 
     return true;
+  }
+
+  function handleLeaveGroup() {
+    if (!selectedConversation || selectedConversation.type !== "group") return;
+
+    const conversationId = selectedConversation.id;
+    const conversationTitle = selectedConversation.title || "the group";
+
+    leaveGroupConversation(conversationId, currentUser.id);
+    addSystemMessage(conversationId, `${currentUser.fullName} left the group`);
+
+    sileo.action({
+      title: "Left Group",
+      description: `You left "${conversationTitle}".`,
+    });
+  }
+
+  function handleDeleteGroup() {
+    if (
+      !selectedConversation ||
+      selectedConversation.type !== "group" ||
+      currentUser.id !== selectedConversation.ownerId
+    ) {
+      return;
+    }
+
+    const conversationId = selectedConversation.id;
+    deleteGroupConversation(conversationId, currentUser.id);
+    setShowMobileChat(false);
+    setShowGroupDetails(false);
+
+    sileo.success({
+      title: "Group Deleted",
+      description: "The group chat has been deleted.",
+    });
+  }
+
+  function handleDeleteConversation() {
+    if (!selectedConversation) return;
+
+    const conversationId = selectedConversation.id;
+    deleteConversation(conversationId);
+    setShowMobileChat(false);
+    setShowGroupDetails(false);
+
+    sileo.success({
+      title: "Conversation Deleted",
+      description: "The conversation has been removed.",
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -1117,6 +1196,50 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
                   >
                     <UsersThree size={18} />
                   </Button>
+
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-9 w-9 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                        aria-label="Chat options"
+                      >
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-48 rounded-xl">
+                      {selectedConversation.type === "group" ? (
+                        <>
+                          <DropdownMenuItem
+                            onClick={handleLeaveGroup}
+                            className="text-destructive focus:text-destructive cursor-pointer"
+                          >
+                            <LogOut className="mr-2 h-4 w-4 text-destructive" />
+                            <span>Leave Group</span>
+                          </DropdownMenuItem>
+                          {currentUser.id === selectedConversation.ownerId && (
+                            <DropdownMenuItem
+                              onClick={handleDeleteGroup}
+                              className="text-destructive focus:text-destructive cursor-pointer"
+                            >
+                              <Trash className="mr-2 h-4 w-4 text-destructive" />
+                              <span>Delete Group</span>
+                            </DropdownMenuItem>
+                          )}
+                        </>
+                      ) : (
+                        <DropdownMenuItem
+                          onClick={handleDeleteConversation}
+                          className="text-destructive focus:text-destructive cursor-pointer"
+                        >
+                          <Trash className="mr-2 h-4 w-4 text-destructive" />
+                          <span>Delete Conversation</span>
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </div>
             </div>
@@ -1131,6 +1254,16 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
               {selectedMessages.length > 0 ? (
                 <div className="mx-auto max-w-3xl space-y-4">
                   {selectedMessages.map((message, index) => {
+                    if (message.type === "system") {
+                      return (
+                        <div key={message.id} className="flex justify-center my-4">
+                          <span className="text-xs text-muted-foreground bg-muted px-3 py-1 rounded-full">
+                            {message.content || message.body}
+                          </span>
+                        </div>
+                      );
+                    }
+
                     const isMine = message.senderId === currentUser.id;
                     const sender = getMockUserById(message.senderId);
                     const previousMessage = index > 0 ? selectedMessages[index - 1] : null;
@@ -1182,7 +1315,7 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
                             </Link>
                           )}
 
-                          <div className="flex max-w-[72%] flex-col">
+                          <div className="group relative flex max-w-[72%] flex-col">
                             {/* Sender name for received group messages */}
                             {!isMine && sender && selectedConversation.type === "group" && (
                               <span className="mb-1 pl-1 text-[11px] font-medium text-muted-foreground">
@@ -1190,33 +1323,119 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
                               </span>
                             )}
 
-                            {/* Bubble */}
-                            <div
-                              className={cn(
-                                "px-4 py-3 text-sm leading-relaxed",
-                                isMine
-                                  ? "rounded-2xl rounded-tr-sm"
-                                  : "rounded-2xl rounded-tl-sm",
-                                bubbleTone.bubbleClassName,
-                              )}
-                            >
-                              {hasAttachments && (
-                                <MessageAttachmentsBlock
-                                  attachments={message.attachments ?? []}
-                                  isMine={isMine}
-                                />
-                              )}
-                              {hasBody && (
-                                <p
-                                  className={cn(
-                                    "whitespace-pre-wrap break-words",
-                                    hasAttachments ? "mt-3" : "",
-                                  )}
-                                >
-                                  {message.body}
-                                </p>
-                              )}
+                            {/* Bubble with hover reaction trigger */}
+                            <div className="relative">
+                              {/* Bubble */}
+                              <div
+                                className={cn(
+                                  "px-4 py-3 text-sm leading-relaxed",
+                                  isMine
+                                    ? "rounded-2xl rounded-tr-sm"
+                                    : "rounded-2xl rounded-tl-sm",
+                                  bubbleTone.bubbleClassName,
+                                )}
+                              >
+                                {hasAttachments && (
+                                  <MessageAttachmentsBlock
+                                    attachments={message.attachments ?? []}
+                                    isMine={isMine}
+                                  />
+                                )}
+                                {hasBody && (
+                                  <p
+                                    className={cn(
+                                      "whitespace-pre-wrap break-words",
+                                      hasAttachments ? "mt-3" : "",
+                                    )}
+                                  >
+                                    {message.body}
+                                  </p>
+                                )}
+                              </div>
+
+                              {/* Hover Reaction Trigger */}
+                              <div
+                                className={cn(
+                                  "absolute top-1/2 -translate-y-1/2 flex items-center opacity-0 group-hover:opacity-100 transition-opacity z-10",
+                                  isMine ? "-left-8" : "-right-8",
+                                )}
+                              >
+                                <Popover>
+                                  <PopoverTrigger asChild>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7 rounded-full bg-background/90 text-muted-foreground shadow-xs border border-border hover:bg-muted hover:text-foreground"
+                                      aria-label="Add reaction"
+                                    >
+                                      <SmilePlus className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </PopoverTrigger>
+                                  <PopoverContent
+                                    side="top"
+                                    align={isMine ? "end" : "start"}
+                                    sideOffset={6}
+                                    className="flex items-center gap-1 p-1 bg-background/95 backdrop-blur-sm rounded-full border border-border shadow-lg"
+                                  >
+                                    {QUICK_REACTION_EMOJIS.map((emoji) => (
+                                      <button
+                                        key={emoji}
+                                        type="button"
+                                        onClick={() =>
+                                          toggleReaction(
+                                            selectedConversation.id,
+                                            message.id,
+                                            emoji,
+                                            currentUser.id,
+                                          )
+                                        }
+                                        className="flex h-7 w-7 items-center justify-center rounded-full text-base transition-transform hover:scale-125 hover:bg-muted cursor-pointer"
+                                      >
+                                        {emoji}
+                                      </button>
+                                    ))}
+                                  </PopoverContent>
+                                </Popover>
+                              </div>
                             </div>
+
+                            {/* Reaction Badges */}
+                            {message.reactions && message.reactions.length > 0 && (
+                              <div
+                                className={cn(
+                                  "mt-1.5 flex flex-wrap gap-1",
+                                  isMine ? "justify-end" : "justify-start pl-1",
+                                )}
+                              >
+                                {message.reactions.map((reaction) => {
+                                  const hasReacted = reaction.userIds.includes(currentUser.id);
+                                  return (
+                                    <button
+                                      key={reaction.emoji}
+                                      type="button"
+                                      onClick={() =>
+                                        toggleReaction(
+                                          selectedConversation.id,
+                                          message.id,
+                                          reaction.emoji,
+                                          currentUser.id,
+                                        )
+                                      }
+                                      className={cn(
+                                        "inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border shadow-sm transition-all cursor-pointer mr-1 hover:bg-muted",
+                                        hasReacted
+                                          ? "bg-primary/10 border-primary text-primary font-medium"
+                                          : "bg-background text-muted-foreground border-border",
+                                      )}
+                                    >
+                                      <span>{reaction.emoji}</span>
+                                      <span>{reaction.count}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
 
                             {/* Timestamp & status */}
                             <div

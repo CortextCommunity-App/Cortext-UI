@@ -5,7 +5,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { CalendarBlank, MapPin, Clock } from "@phosphor-icons/react";
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { MoreHorizontal, Pencil, Trash2, Ticket } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +22,7 @@ type EventListViewProps = {
     id?: string;
     role?: string;
   };
+  actionLabel?: string;
   onEditEvent?: (event: CalendarEvent) => void;
   onDeleteEvent?: (event: CalendarEvent) => void;
 };
@@ -29,6 +30,7 @@ type EventListViewProps = {
 export function EventListView({
   events,
   currentUser,
+  actionLabel,
   onEditEvent,
   onDeleteEvent,
 }: EventListViewProps) {
@@ -169,9 +171,16 @@ export function EventListView({
                     router.push(`/events/${event.id}`);
                   }}
                   variant="outline"
-                  className="w-full rounded-xl border-[#E9EEF5] text-xs font-semibold text-[#0B3F8C] hover:bg-[#EAF2FF] hover:border-[#0B3F8C]/30 transition"
+                  className="w-full rounded-xl border-[#E9EEF5] text-xs font-semibold text-[#0B3F8C] hover:bg-[#EAF2FF] hover:border-[#0B3F8C]/30 transition inline-flex items-center justify-center gap-1.5"
                 >
-                  View Details
+                  {actionLabel === "View Ticket" ? (
+                    <>
+                      <Ticket size={14} className="text-[#0B3F8C]" />
+                      <span>View Ticket</span>
+                    </>
+                  ) : (
+                    actionLabel || "View Details"
+                  )}
                 </Button>
               </div>
             </div>

@@ -4,15 +4,53 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { useParams } from "next/navigation";
-import { ChevronLeft, Calendar, Clock, MapPin, User } from "lucide-react";
+import { notFound, useParams } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  ChevronLeft,
+  Calendar,
+  Clock,
+  MapPin,
+  User,
+  CheckCircle,
+  Download,
+  Loader2,
+} from "lucide-react";
 import { CalendarBlank } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useEventStore } from "@/store/use-event-store";
+import { sileo } from "sileo";
 
 function getEventTypeBadgeClasses(eventType: string): string {
   switch (eventType) {
@@ -56,16 +94,135 @@ const LIST_ITEMS = [
   "Q&A with speakers and community mentors",
 ];
 
+const mockAttendees = [
+  {
+    id: "att-1",
+    name: "Sarah Connor",
+    email: "sarah.c@cortex.edu",
+    phone: "+1 (555) 234-5678",
+    registrationDate: "2026-08-20",
+    status: "Confirmed",
+  },
+  {
+    id: "att-2",
+    name: "Alex Rivera",
+    email: "alex.r@cortex.edu",
+    phone: "+1 (555) 876-5432",
+    registrationDate: "2026-08-22",
+    status: "Confirmed",
+  },
+  {
+    id: "att-3",
+    name: "David Kim",
+    email: "david.k@cortex.edu",
+    phone: "+1 (555) 345-6789",
+    registrationDate: "2026-08-24",
+    status: "Waitlisted",
+  },
+  {
+    id: "att-4",
+    name: "Elena Rostova",
+    email: "elena.r@cortex.edu",
+    phone: "+1 (555) 987-6543",
+    registrationDate: "2026-08-25",
+    status: "Confirmed",
+  },
+];
+
+const registrationSchema = z.object({
+  fullName: z.string().trim().min(2, "Full name must be at least 2 characters"),
+  email: z.string().trim().email("Please enter a valid email address"),
+  phone: z.string().trim().min(6, "Please enter a valid phone number"),
+});
+
+type RegistrationFormValues = z.infer<typeof registrationSchema>;
+
 export default function EventDetailPage() {
   const params = useParams<{ id: string }>();
   const eventId = params.id;
 
   const events = useEventStore((state) => state.events);
+  const registerUserForEvent = useEventStore((state) => state.registerUserForEvent);
   const hasHydrated = useEventStore((state) => state.hasHydrated);
+
+  const [isDialogOpen, setIsDialogOpen] = React.useState(false);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [isRegistered, setIsRegistered] = React.useState(false);
+
+  const [currentUser, setCurrentUser] = React.useState<{
+    id?: string;
+    fullName?: string;
+    email?: string;
+    role?: string;
+  }>({
+    role: "student",
+  });
+
+  const form = useForm<RegistrationFormValues>({
+    resolver: zodResolver(registrationSchema),
+    defaultValues: {
+      fullName: "",
+      email: "",
+      phone: "",
+    },
+  });
 
   React.useEffect(() => {
     useEventStore.persist.rehydrate();
   }, []);
+
+  React.useEffect(() => {
+    async function loadSession() {
+      try {
+        const res = await fetch("/api/auth/session");
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.user) {
+            const userFullName = data.user.name || data.user.fullName || "";
+            const userEmail = data.user.email || "";
+            const userRole = data.user.role || "student";
+
+            setCurrentUser({
+              id: data.user.id,
+              fullName: userFullName,
+              email: userEmail,
+              role: userRole,
+            });
+
+            form.reset({
+              fullName: userFullName,
+              email: userEmail,
+              phone: "",
+            });
+          }
+        }
+      } catch (e) {
+        console.error("Failed to load session:", e);
+      }
+    }
+    loadSession();
+  }, [form]);
+
+  function onRegisterSubmit() {
+    setIsSubmitting(true);
+    setTimeout(() => {
+      setIsSubmitting(false);
+      setIsRegistered(true);
+      setIsDialogOpen(false);
+      registerUserForEvent(eventId, currentUser.id || "student-1");
+      sileo.success({
+        title: "Registration Successful!",
+        description: "Please check your email for your ticket and QR code.",
+      });
+    }, 800);
+  }
+
+  function handleExportCSV() {
+    sileo.success({
+      title: "Export Completed",
+      description: "Attendee roster CSV has been exported successfully.",
+    });
+  }
 
   if (!hasHydrated) {
     return (
@@ -106,6 +263,8 @@ export default function EventDetailPage() {
         minute: "2-digit",
       })
     : null;
+
+  const isAdmin = currentUser.role?.toUpperCase() === "ADMIN" || currentUser.role === "ADMIN" || currentUser.role === "admin";
 
   return (
     <div className="w-full max-w-none min-w-0 px-4 sm:px-5 lg:px-6 py-4 sm:py-5">
@@ -231,16 +390,213 @@ export default function EventDetailPage() {
 
               <Separator />
 
-              <Button
-                size="lg"
-                className="w-full rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 font-semibold tracking-wide"
-              >
-                RSVP to Event
-              </Button>
+              {/* RSVP / Registration Button & Dialog or Admin Management */}
+              {isAdmin ? (
+                <div className="space-y-3">
+                  <div className="rounded-xl border border-[#0B3F8C]/20 bg-[#EAF2FF]/60 p-3 text-center">
+                    <p className="text-xs font-semibold text-[#0B3F8C]">You are managing this event</p>
+                    <p className="mt-0.5 text-[11px] text-[#1F2937]/70">Admin / Organizer privileges active</p>
+                  </div>
+                  <Button
+                    onClick={() => {
+                      const roster = document.getElementById("attendee-roster");
+                      roster?.scrollIntoView({ behavior: "smooth" });
+                    }}
+                    className="w-full rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 font-semibold tracking-wide"
+                  >
+                    View Attendee Roster
+                  </Button>
+                </div>
+              ) : isRegistered || (currentUser.id && event.attendeeIds?.includes(currentUser.id)) ? (
+                <Button
+                  className="w-full bg-emerald-600 hover:bg-emerald-600 opacity-100 font-semibold tracking-wide text-white cursor-default"
+                  disabled
+                >
+                  <CheckCircle className="w-4 h-4 mr-2" /> Registered
+                </Button>
+              ) : (
+                <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button
+                      size="lg"
+                      className="w-full rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 font-semibold tracking-wide"
+                    >
+                      Register Event
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-[480px]">
+                    <DialogHeader>
+                      <DialogTitle>Register for Event</DialogTitle>
+                      <DialogDescription>
+                        Fill out your details to secure your spot for {event.title}.
+                      </DialogDescription>
+                    </DialogHeader>
+
+                    <Form {...form}>
+                      <form
+                        onSubmit={form.handleSubmit(onRegisterSubmit)}
+                        className="space-y-4 px-4 py-2 sm:px-6"
+                      >
+                        <FormField
+                          control={form.control}
+                          name="fullName"
+                          render={({ field }) => (
+                            <FormItem className="space-y-1.5">
+                              <FormLabel className="text-sm font-semibold text-[#082B63]">
+                                Full Name
+                              </FormLabel>
+                              <FormControl>
+                                <Input
+                                  placeholder="e.g. Sok Dara"
+                                  className="h-10 rounded-xl border-[#E9EEF5] bg-white px-3 text-sm focus-visible:ring-[#0B3F8C]"
+                                  {...field}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name="email"
+                          render={({ field }) => (
+                            <FormItem className="space-y-1.5">
+                              <FormLabel className="text-sm font-semibold text-[#082B63]">
+                                Email Address
+                              </FormLabel>
+                              <FormControl>
+                                <Input
+                                  type="email"
+                                  placeholder="e.g. student@cortex.com"
+                                  className="h-10 rounded-xl border-[#E9EEF5] bg-white px-3 text-sm focus-visible:ring-[#0B3F8C]"
+                                  {...field}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name="phone"
+                          render={({ field }) => (
+                            <FormItem className="space-y-1.5">
+                              <FormLabel className="text-sm font-semibold text-[#082B63]">
+                                Phone Number
+                              </FormLabel>
+                              <FormControl>
+                                <Input
+                                  type="tel"
+                                  placeholder="e.g. +855 12 345 678"
+                                  className="h-10 rounded-xl border-[#E9EEF5] bg-white px-3 text-sm focus-visible:ring-[#0B3F8C]"
+                                  {...field}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+
+                        <DialogFooter className="mt-6 gap-2 border-t-0 p-0 sm:justify-end">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setIsDialogOpen(false)}
+                            className="rounded-xl border-[#E9EEF5] text-[#082B63] hover:bg-[#E9EEF5]/60"
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            type="submit"
+                            disabled={isSubmitting}
+                            className="rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 font-semibold"
+                          >
+                            {isSubmitting ? (
+                              <>
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                Registering...
+                              </>
+                            ) : (
+                              "Confirm Registration"
+                            )}
+                          </Button>
+                        </DialogFooter>
+                      </form>
+                    </Form>
+                  </DialogContent>
+                </Dialog>
+              )}
             </CardContent>
           </Card>
         </div>
       </div>
+
+      {/* Admin-only Attendee Management View */}
+      {isAdmin && (
+        <div className="mt-12 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
+            <div>
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-xl font-bold text-[#082B63]">Manage Attendees</h2>
+                <Badge variant="secondary" className="font-semibold text-xs text-[#0B3F8C] bg-[#EAF2FF]">
+                  {mockAttendees.length} Attendees
+                </Badge>
+              </div>
+              <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+                Admin view of all registered participants for this event.
+              </p>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleExportCSV}
+              className="h-9 gap-1.5 self-start sm:self-auto text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted"
+            >
+              <Download className="h-4 w-4" />
+              Export CSV
+            </Button>
+          </div>
+
+          <div className="rounded-2xl border border-[#E9EEF5] bg-white overflow-hidden shadow-xs">
+            <Table>
+              <TableHeader className="bg-[#F8FAFC]">
+                <TableRow>
+                  <TableHead className="font-semibold text-[#082B63]">Name</TableHead>
+                  <TableHead className="font-semibold text-[#082B63]">Email</TableHead>
+                  <TableHead className="font-semibold text-[#082B63]">Phone</TableHead>
+                  <TableHead className="font-semibold text-[#082B63]">Registration Date</TableHead>
+                  <TableHead className="font-semibold text-[#082B63] text-right">Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {mockAttendees.map((attendee) => (
+                  <TableRow key={attendee.id}>
+                    <TableCell className="font-medium text-[#082B63]">
+                      {attendee.name}
+                    </TableCell>
+                    <TableCell className="text-[#1F2937]/80">{attendee.email}</TableCell>
+                    <TableCell className="text-[#1F2937]/80">{attendee.phone}</TableCell>
+                    <TableCell className="text-[#1F2937]/80">{attendee.registrationDate}</TableCell>
+                    <TableCell className="text-right">
+                      <Badge
+                        className={
+                          attendee.status === "Confirmed"
+                            ? "bg-emerald-100 text-emerald-700 border border-emerald-200/60 font-medium hover:bg-emerald-100"
+                            : "bg-amber-100 text-amber-700 border border-amber-200/60 font-medium hover:bg-amber-100"
+                        }
+                      >
+                        {attendee.status}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

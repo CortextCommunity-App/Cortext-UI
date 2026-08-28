@@ -1,5 +1,4 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { signOut } from "next-auth/react";
 import {
@@ -54,7 +53,6 @@ export function Sidebar({
   onCloseMobile,
   onToggleCollapse,
 }: SidebarProps) {
-  const router = useRouter();
   const [logoutOpen, setLogoutOpen] = useState(false);
   const hasHydrated = useMessageStore((state) => state.hasHydrated);
   const getTotalUnreadCount = useMessageStore((state) => state.getTotalUnreadCount);
@@ -105,11 +103,19 @@ export function Sidebar({
 
   async function handleLogout() {
     try {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("cortex_messages_store");
+        localStorage.removeItem("cortex_questions_store");
+        localStorage.removeItem("cortex_events_store");
+        localStorage.removeItem("cortex_notifications_store");
+        localStorage.removeItem("cortex_reputation_store");
+      }
+
       if (typeof document !== "undefined") {
         document.cookie = "cortex_auth=; path=/; max-age=0";
       }
 
-      await signOut({ redirect: false, callbackUrl: "/" });
+      await signOut({ redirect: false, callbackUrl: "/login" });
 
       sileo.success({
         title: "Signed out",
@@ -117,8 +123,7 @@ export function Sidebar({
       });
 
       setLogoutOpen(false);
-      router.replace("/");
-      router.refresh();
+      window.location.href = "/login";
     } catch (error) {
       console.error("Logout failed:", error);
       sileo.error({

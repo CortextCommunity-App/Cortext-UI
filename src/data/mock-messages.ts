@@ -3,7 +3,7 @@ import { getMockUserById } from "@/lib/mock-users";
 export type MockConversationType = "direct" | "group";
 export type MockMessageStatus = "sent" | "delivered" | "read";
 export type MockMessageAttachmentKind = "image" | "file" | "video" | "voice";
-export type MockMessageType = "text" | "attachment" | "mixed" | "voice";
+export type MockMessageType = "text" | "attachment" | "mixed" | "voice" | "system";
 
 export type MockMessageAttachment = {
   id: string;
@@ -16,6 +16,12 @@ export type MockMessageAttachment = {
   duration?: number;
 };
 
+export type MockMessageReaction = {
+  emoji: string;
+  count: number;
+  userIds: string[];
+};
+
 export type MockConversation = {
   id: string;
   type: MockConversationType;
@@ -25,6 +31,7 @@ export type MockConversation = {
   topic?: string;
   avatarUrl?: string;
   createdBy?: string;
+  ownerId?: string;
   updatedAt?: string;
   updatedAtTimestamp?: number;
   lastMessage: string;
@@ -42,11 +49,13 @@ export type MockChatMessage = {
   conversationId: string;
   senderId: string;
   body: string;
+  content?: string;
   createdAt: string;
   createdAtTimestamp: number;
   status: MockMessageStatus;
-  type: MockMessageType;
+  type?: MockMessageType;
   attachments?: MockMessageAttachment[];
+  reactions?: MockMessageReaction[];
 };
 
 function buildTimestamp(value: string) {
@@ -137,6 +146,7 @@ function createMessage(input: Omit<MockChatMessage, "createdAtTimestamp">): Mock
   return {
     ...input,
     attachments: input.attachments?.map((attachment) => ({ ...attachment })),
+    reactions: input.reactions?.map((r) => ({ ...r, userIds: [...r.userIds] })),
     createdAtTimestamp: buildTimestamp(input.createdAt),
   };
 }
@@ -306,7 +316,8 @@ export const mockMessageConversations: MockConversation[] = [
     description:
       "A small critique group for landing page polish, spacing, and component structure.",
     topic: "Landing Page Review",
-    createdBy: "instructor-1",
+    createdBy: "student-1",
+    ownerId: "student-1",
     avatarUrl: "",
     lastMessage:
       "Keep the hero hierarchy strong and let the CTA area breathe before adding one more card.",
@@ -331,6 +342,7 @@ export const mockMessageConversations: MockConversation[] = [
       "Shared planning thread for roles, setup checks, and the community hackathon timeline.",
     topic: "Hackathon Planning",
     createdBy: "admin-1",
+    ownerId: "admin-1",
     avatarUrl: "",
     lastMessage: "I will bring the Docker setup notes and the ERD draft before check-in.",
     lastMessageAt: "2026-06-06T08:55:00.000Z",
@@ -356,6 +368,9 @@ export const mockMessagesByConversation: Record<string, MockChatMessage[]> = {
       createdAt: "2026-06-06T09:40:00.000Z",
       status: "read",
       type: "text",
+      reactions: [
+        { emoji: "👍", count: 1, userIds: ["instructor-1"] },
+      ],
     }),
     createMessage({
       id: "msg-web-2",
@@ -365,6 +380,10 @@ export const mockMessagesByConversation: Record<string, MockChatMessage[]> = {
       createdAt: "2026-06-06T10:05:00.000Z",
       status: "read",
       type: "text",
+      reactions: [
+        { emoji: "❤️", count: 1, userIds: ["student-1"] },
+        { emoji: "🙏", count: 1, userIds: ["student-1"] },
+      ],
     }),
     createMessage({
       id: "msg-web-3",

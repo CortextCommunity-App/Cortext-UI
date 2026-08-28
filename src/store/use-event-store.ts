@@ -15,6 +15,7 @@ export type CalendarEvent = {
   coverImageUrl?: string;
   description?: string;  // rich description for the detail page
   organizerId?: string;  // ID of the event creator
+  attendeeIds?: string[]; // IDs of registered users
 };
 
 type EventStore = {
@@ -24,6 +25,7 @@ type EventStore = {
   addEvent: (event: Omit<CalendarEvent, "id">) => CalendarEvent;
   updateEvent: (id: string, updates: Partial<Omit<CalendarEvent, "id">>) => void;
   deleteEvent: (id: string) => void;
+  registerUserForEvent: (eventId: string, userId: string) => void;
   clearEvents: () => void;
 };
 
@@ -35,6 +37,7 @@ const initialEvents: CalendarEvent[] = [
     location: "Cortex Innovation Lab (Building A)",
     startDatetime: "2026-08-15T09:00",
     coverImageUrl: "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=1740",
+    attendeeIds: ["student-1", "instructor-1"],
   },
   {
     id: "event-2",
@@ -43,6 +46,7 @@ const initialEvents: CalendarEvent[] = [
     location: "Room 405 & Online Zoom Link",
     startDatetime: "2026-08-10T14:00",
     coverImageUrl: "https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&q=80&w=1740",
+    attendeeIds: ["student-1"],
   },
   {
     id: "event-3",
@@ -135,6 +139,19 @@ export const useEventStore = create<EventStore>()(
       deleteEvent: (id) => {
         set((state) => ({
           events: state.events.filter((event) => event.id !== id),
+        }));
+      },
+      registerUserForEvent: (eventId, userId) => {
+        set((state) => ({
+          events: state.events.map((event) => {
+            if (event.id !== eventId) return event;
+            const currentAttendees = event.attendeeIds ?? [];
+            if (currentAttendees.includes(userId)) return event;
+            return {
+              ...event,
+              attendeeIds: [...currentAttendees, userId],
+            };
+          }),
         }));
       },
       clearEvents: () => set({ events: [] }),
