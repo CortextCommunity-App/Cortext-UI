@@ -36,7 +36,7 @@ Status meanings:
 | `/certificates/[id]` | Authenticated | Certificate preview and PDF download | Partial | `src/app/(protected)/certificates/[id]/page.tsx`, `src/components/certificates/CertificatePreview.tsx` |
 | `/notifications` | Authenticated | Notification page placeholder | Planned | `src/app/(protected)/notifications/page.tsx` |
 | `/bookmarks` | Authenticated | Bookmarks page placeholder | Planned | `src/app/(protected)/bookmarks/page.tsx` |
-| `/settings` | Authenticated | Settings page placeholder | Planned | `src/app/(protected)/settings/page.tsx` |
+| `/settings` | Authenticated | Account security and password settings | Complete | `src/app/(protected)/settings/page.tsx`, `src/components/settings/ChangePasswordForm.tsx` |
 | `/topics` | Authenticated | Topics page placeholder | Planned | `src/app/(protected)/topics/page.tsx` |
 | `/events` | Authenticated | Events and hackathons calendar page | Complete | `src/app/(protected)/events/page.tsx`, `src/components/events/*` |
 | `/events/[id]` | Authenticated | Event detail full-page view with hero, two-column layout, and RSVP | Complete | `src/app/(protected)/events/[id]/page.tsx` |

@@ -43,7 +43,7 @@ export function ProfileHeader({ user, stats }: ProfileHeaderProps) {
 
         {/* Center File Path in Monospace */}
         <div className={cn("text-xs font-mono text-slate-500 font-medium", jetbrainsMono.className)}>
-          ~/cortex/users/{user.username || "me"}.ts
+          ~/cortex/users/profile.ts
         </div>
 
         {/* Active Environment Status */}
@@ -54,8 +54,31 @@ export function ProfileHeader({ user, stats }: ProfileHeaderProps) {
       </div>
 
       {/* Task 2: CLI-Inspired Profile Header Details */}
-      <div className="p-5 sm:p-7 space-y-5">
-        <div className="flex flex-col sm:flex-row items-start gap-5">
+      <div className="relative overflow-hidden p-5 sm:p-7 space-y-5 bg-gradient-to-br from-white via-slate-50/40 to-primary/5">
+        {/* Subtle Animated Code Pattern Background */}
+        <div
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none absolute inset-0 select-none overflow-hidden opacity-[0.03] text-[11px] leading-relaxed tracking-wider font-mono text-slate-900",
+            jetbrainsMono.className,
+          )}
+        >
+          <div className="space-y-1 p-4 animate-pulse">
+            <div>{"const user = await authenticate({ session: true });"}</div>
+            <div>{"import { useQuery, useMutation } from \"@cortex/core\";"}</div>
+            <div>{"export default function ProfileWorkspace(props: WorkspaceProps) {"}</div>
+            <div>{"  const status = useLiveStatus(); // 01011010 01100101 01110100"}</div>
+            <div>{"  return <IDEFrame layout=\"split-pane\" theme=\"light\" />;"}</div>
+            <div>{"}"}</div>
+            <div>{"// sys.runtime // verified-session // 200 OK"}</div>
+          </div>
+        </div>
+
+        {/* Subtle Tech Glows */}
+        <div className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-primary/5 blur-3xl" />
+        <div className="pointer-events-none absolute left-1/3 -bottom-10 h-32 w-72 rounded-full bg-[#F58220]/5 blur-2xl" />
+
+        <div className="relative z-10 flex flex-col sm:flex-row items-start gap-5">
           {/* Avatar next to CLI block */}
           <UserAvatar
             name={user.name}
@@ -79,12 +102,15 @@ export function ProfileHeader({ user, stats }: ProfileHeaderProps) {
               {/* Action buttons */}
               <div className="flex items-center gap-2">
                 <Button
+                  asChild
                   variant="outline"
                   size="sm"
                   className="rounded-xl border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold h-8 px-3 shadow-2xs"
                 >
-                  <Pencil className="mr-1.5 h-3.5 w-3.5" />
-                  <span>Edit Profile</span>
+                  <Link href="/settings">
+                    <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                    <span>Edit Profile</span>
+                  </Link>
                 </Button>
                 <Button
                   variant="ghost"
@@ -107,8 +133,13 @@ export function ProfileHeader({ user, stats }: ProfileHeaderProps) {
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <span className="text-slate-400 font-semibold">$ user.meta</span>
                 <span>
-                  <span className="text-purple-600">const</span> username ={" "}
-                  <span className="text-amber-600 font-medium">{`"@${user.username || "me"}"`}</span>
+                  user: <span className="text-purple-600 font-medium">{`"${user.name}"`}</span>
+                </span>
+                <span>
+                  role: <span className="text-amber-600 font-medium">{`"${user.role}"`}</span>
+                </span>
+                <span>
+                  username: <span className="text-amber-600 font-medium">{`"@${user.username || "me"}"`}</span>
                 </span>
                 {user.location && (
                   <span>

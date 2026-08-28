@@ -221,8 +221,31 @@ export function PublicUserProfilePage({
         </div>
 
         {/* Task 2: CLI-Inspired Profile Header Container */}
-        <div className="p-5 sm:p-7 space-y-5">
-          <div className="flex flex-col sm:flex-row items-start gap-5">
+        <div className="relative overflow-hidden p-5 sm:p-7 space-y-5 bg-gradient-to-br from-white via-slate-50/40 to-primary/5">
+          {/* Subtle Animated Code Pattern Background */}
+          <div
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute inset-0 select-none overflow-hidden opacity-[0.03] text-[11px] leading-relaxed tracking-wider font-mono text-slate-900",
+              jetbrainsMono.className,
+            )}
+          >
+            <div className="space-y-1 p-4 animate-pulse">
+              <div>{"const user = await authenticate({ session: true });"}</div>
+              <div>{"import { useQuery, useMutation } from \"@cortex/core\";"}</div>
+              <div>{"export default function ProfileWorkspace(props: WorkspaceProps) {"}</div>
+              <div>{"  const status = useLiveStatus(); // 01011010 01100101 01110100"}</div>
+              <div>{"  return <IDEFrame layout=\"split-pane\" theme=\"light\" />;"}</div>
+              <div>{"}"}</div>
+              <div>{"// sys.runtime // verified-session // 200 OK"}</div>
+            </div>
+          </div>
+
+          {/* Subtle Tech Glows */}
+          <div className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-primary/5 blur-3xl" />
+          <div className="pointer-events-none absolute left-1/3 -bottom-10 h-32 w-72 rounded-full bg-[#F58220]/5 blur-2xl" />
+
+          <div className="relative z-10 flex flex-col sm:flex-row items-start gap-5">
             <Avatar className="size-20 sm:size-24 rounded-2xl ring-2 ring-slate-200 bg-white shadow-2xs shrink-0">
               <AvatarImage src={publicUser.profileImageUrl} alt={publicUser.fullName} />
               <AvatarFallback className="bg-primary/10 text-2xl font-bold text-[#082B63]">
@@ -259,7 +282,7 @@ export function PublicUserProfilePage({
                       variant="outline"
                       className="rounded-xl border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold h-8 px-3 shadow-2xs"
                     >
-                      <Link href="/profile">Edit Profile</Link>
+                      <Link href="/settings">Edit Profile</Link>
                     </Button>
                   ) : (
                     <>
