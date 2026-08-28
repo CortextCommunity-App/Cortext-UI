@@ -1,22 +1,20 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import { ChatCircleDots, ChatsCircle, Code, SealCheck } from "@phosphor-icons/react/dist/ssr";
-import { AnswersShowcaseSection } from "@/components/landing/AnswersShowcaseSection";
-import { BuildSection } from "@/components/landing/BuildSection";
-import { CodingChallengesSection } from "@/components/landing/CodingChallengesSection";
 import { DotPattern } from "@/components/landing/DotPattern";
 import { FaqSection } from "@/components/landing/FaqSection";
-import { FeatureSection } from "@/components/landing/FeatureSection";
 import { Footer } from "@/components/landing/Footer";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
 import { QuestionsPreviewSection } from "@/components/landing/QuestionsPreviewSection";
-import { StatsSection } from "@/components/landing/StatsSection";
-import { TeamSection } from "@/components/landing/TeamSection";
-import { TestimonialsSection } from "@/components/landing/TestimonialsSection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useTranslation } from "@/store/use-language-store";
 
 export default function LandingPage() {
+  const { dict } = useTranslation();
+
   return (
     <div className="min-h-screen bg-white">
       <LandingNavbar />
@@ -47,33 +45,31 @@ export default function LandingPage() {
 
             <div className="relative z-10 mx-auto max-w-4xl">
               <Badge className="border-0 bg-[color:rgb(11_63_140_/_0.08)] px-4 py-1.5 text-[var(--color-primary-blue)]">
-                Cortex Community
+                {dict.hero.badge}
               </Badge>
               <h1 className="mx-auto mt-8 max-w-5xl text-center text-4xl font-black leading-[0.98] tracking-[-0.04em] text-[#082B63] sm:text-5xl md:text-7xl lg:text-8xl">
-                Building your next{" "}
+                {dict.hero.title_start}{" "}
                 <span className="bg-gradient-to-r from-[#F58220] to-[#F5A24A] bg-clip-text text-transparent">
-                  learning move
+                  {dict.hero.title_highlight}
                 </span>
-                .
+                {dict.hero.title_end}
               </h1>
               <p className="mx-auto mt-6 max-w-3xl text-lg leading-8 text-[#1F2937]/70">
-                A student-first community where learners ask questions, get
-                trusted answers, follow topics, and grow through lessons and
-                coding challenges.
+                {dict.hero.subtitle}
               </p>
               <div className="mt-8 flex flex-col items-center justify-center gap-3 min-[380px]:flex-row min-[380px]:flex-wrap sm:gap-4">
                 <Button
                   asChild
                   className="rounded-xl bg-[#0B3F8C] px-7 py-3 font-semibold !text-white shadow-sm transition hover:bg-[#082B63] hover:!text-white"
                 >
-                  <Link href="/register">Get Started</Link>
+                  <Link href="/register">{dict.hero.cta_start}</Link>
                 </Button>
                 <Button
                   asChild
                   variant="outline"
                   className="rounded-xl border border-[#E9EEF5] bg-white px-7 py-3 font-semibold text-[#1F2937] shadow-sm transition hover:bg-[rgb(233_238_245_/_0.6)] hover:text-[#1F2937]"
                 >
-                  <Link href="/questions">Browse Questions</Link>
+                  <Link href="/questions">{dict.hero.cta_browse}</Link>
                 </Button>
               </div>
 
@@ -122,14 +118,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <StatsSection />
-        <FeatureSection />
         <QuestionsPreviewSection />
-        <AnswersShowcaseSection />
-        <CodingChallengesSection />
-        <BuildSection />
-        <TestimonialsSection />
-        <TeamSection />
         <FaqSection />
       </main>
 

@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { getNavigationByRole } from "@/config/navigation";
 import type { UserRole } from "@/types/auth";
 import { useMessageStore } from "@/store/use-message-store";
+import { useTranslation } from "@/providers/TranslationProvider";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -76,19 +77,59 @@ export function Sidebar({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [mobileOpen, onCloseMobile]);
 
+  const { dict } = useTranslation();
   const totalUnread = userId ? getTotalUnreadCount(userId) : 0;
   const effectiveCollapsed = collapsed && !mobileOpen;
+
+  const getSectionTitle = (title: string) => {
+    switch (title.toLowerCase()) {
+      case "general":
+        return dict.nav.general;
+      case "learning":
+        return dict.nav.learning;
+      case "admin":
+        return dict.nav.admin_tools;
+      default:
+        return title;
+    }
+  };
+
+  const getItemLabel = (href: string, fallback: string) => {
+    switch (href) {
+      case "/questions":
+        return dict.nav.questions;
+      case "/messages":
+        return dict.nav.messages;
+      case "/leaderboard":
+        return dict.nav.leaderboard;
+      case "/events":
+        return dict.nav.events;
+      case "/admin":
+        return dict.nav.dashboard;
+      case "/admin/users":
+        return dict.nav.user_management;
+      default:
+        return fallback;
+    }
+  };
+
   const menuSections = useMemo(
     () =>
       getNavigationByRole(role).map((section) => ({
         ...section,
+        title: getSectionTitle(section.title),
         items: section.items.map((item) => {
+          const translatedLabel = getItemLabel(item.href, item.label);
           if (item.href !== "/messages") {
-            return item;
+            return {
+              ...item,
+              label: translatedLabel,
+            };
           }
 
           return {
             ...item,
+            label: translatedLabel,
             badge:
               hasHydrated && totalUnread > 0
                 ? String(totalUnread)
@@ -98,7 +139,8 @@ export function Sidebar({
           };
         }),
       })),
-    [hasHydrated, role, totalUnread],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dict, hasHydrated, role, totalUnread],
   );
 
   async function handleLogout() {
@@ -211,13 +253,13 @@ export function Sidebar({
                     )}
                   >
                     <SignOut size={20} />
-                    {effectiveCollapsed ? <span className="lg:sr-only">Logout</span> : <span>Logout</span>}
+                    {effectiveCollapsed ? <span className="lg:sr-only">{dict.common.logout}</span> : <span>{dict.common.logout}</span>}
                   </Button>
                 </AlertDialogTrigger>
               </TooltipTrigger>
               {effectiveCollapsed ? (
                 <TooltipContent side="right" align="center">
-                  Logout
+                  {dict.common.logout}
                 </TooltipContent>
               ) : null}
             </Tooltip>
@@ -227,21 +269,21 @@ export function Sidebar({
                 <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-[rgb(245_130_32_/_0.10)] text-[#F58220]">
                   <Info size={22} weight="fill" />
                 </div>
-                <AlertDialogTitle>Log out of Cortex Community?</AlertDialogTitle>
+                <AlertDialogTitle>{dict.auth.logout_confirm_title}</AlertDialogTitle>
                 <AlertDialogDescription>
-                  You&apos;ll need to sign in again to continue asking questions and joining discussions.
+                  {dict.auth.logout_confirm_desc}
                 </AlertDialogDescription>
               </AlertDialogHeader>
 
               <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogCancel>{dict.auth.cancel}</AlertDialogCancel>
                 <AlertDialogAction asChild>
                   <Button
                     type="button"
                     onClick={() => void handleLogout()}
                     className="rounded-xl bg-[#0B3F8C] text-white hover:bg-[#082B63]"
                   >
-                    Log out
+                    {dict.auth.log_out}
                   </Button>
                 </AlertDialogAction>
               </AlertDialogFooter>

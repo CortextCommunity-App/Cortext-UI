@@ -1,25 +1,30 @@
+"use client";
+
 import Link from "next/link";
 import { CortexLogo } from "@/components/shared/CortexLogo";
-
-const platformLinks = [
-  { label: "Questions", href: "/questions" },
-  { label: "Messages", href: "/messages" },
-  { label: "Leaderboard", href: "/leaderboard" },
-  { label: "Topics", href: "/topics" },
-];
-
-const learningLinks = [
-  { label: "Events & Hackathons", href: "/events" },
-  { label: "Badges", href: "#badges" },
-  { label: "Reputation", href: "#reputation" },
-];
-
-const accountLinks = [
-  { label: "Login", href: "/login" },
-  { label: "Register", href: "/register" },
-];
+import { useTranslation } from "@/providers/TranslationProvider";
 
 export function Footer() {
+  const { dict } = useTranslation();
+
+  const platformLinks = [
+    { label: dict.nav.questions, href: "/questions" },
+    { label: dict.nav.messages, href: "/messages" },
+    { label: dict.nav.leaderboard, href: "/leaderboard" },
+    { label: "Topics", href: "/topics" },
+  ];
+
+  const learningLinks = [
+    { label: dict.nav.events, href: "/events" },
+    { label: "Badges", href: "#badges" },
+    { label: "Reputation", href: "#reputation" },
+  ];
+
+  const accountLinks = [
+    { label: dict.nav.login, href: "/login" },
+    { label: dict.auth.register, href: "/register" },
+  ];
+
   return (
     <footer className="relative overflow-hidden bg-[#082B63] text-white">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#F58220] to-transparent" />
@@ -45,7 +50,7 @@ export function Footer() {
             <nav className="mt-5 space-y-3">
               {platformLinks.map((link) => (
                 <Link
-                  key={link.label}
+                  key={link.href}
                   href={link.href}
                   className="block text-sm text-white/70 transition hover:text-white"
                 >
@@ -57,12 +62,12 @@ export function Footer() {
 
           <div>
             <h3 className="text-sm font-bold uppercase tracking-[0.2em] text-white">
-              Learning
+              {dict.nav.learning}
             </h3>
             <nav className="mt-5 space-y-3">
               {learningLinks.map((link) => (
                 <Link
-                  key={link.label}
+                  key={link.href}
                   href={link.href}
                   className="block text-sm text-white/70 transition hover:text-white"
                 >
@@ -79,7 +84,7 @@ export function Footer() {
             <nav className="mt-5 space-y-3">
               {accountLinks.map((link) => (
                 <Link
-                  key={link.label}
+                  key={link.href}
                   href={link.href}
                   className="block text-sm text-white/70 transition hover:text-white"
                 >

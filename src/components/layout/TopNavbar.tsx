@@ -18,9 +18,12 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { LanguageMenuSub } from "@/components/ui/LanguageSwitcher";
 import { Input } from "@/components/ui/input";
+import { useTranslation } from "@/store/use-language-store";
 import type { UserRole } from "@/types/auth";
 
 type TopNavbarProps = {
@@ -56,6 +59,7 @@ export function TopNavbar({
 }: TopNavbarProps) {
   const pathname = usePathname();
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const { dict } = useTranslation();
   const profileActive = pathname === "/profile";
   const settingsActive = pathname === "/settings";
 
@@ -138,7 +142,7 @@ export function TopNavbar({
           <DropdownMenuContent
             align="end"
             sideOffset={8}
-            className="w-[min(200px,calc(100vw-1rem))] rounded-2xl border-[#E9EEF5] bg-white p-2 shadow-lg"
+            className="w-[min(220px,calc(100vw-1rem))] rounded-2xl border-[#E9EEF5] bg-white p-2 shadow-lg"
           >
             <DropdownMenuItem
               asChild
@@ -148,7 +152,7 @@ export function TopNavbar({
             >
               <Link href="/profile">
                 <User size={18} />
-                <span>Profile</span>
+                <span>{dict.common.profile}</span>
               </Link>
             </DropdownMenuItem>
 
@@ -160,9 +164,13 @@ export function TopNavbar({
             >
               <Link href="/settings">
                 <GearSix size={18} />
-                <span>Settings</span>
+                <span>{dict.common.settings}</span>
               </Link>
             </DropdownMenuItem>
+
+            <DropdownMenuSeparator className="-mx-1 my-1.5 h-px bg-[#E9EEF5]" />
+
+            <LanguageMenuSub />
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

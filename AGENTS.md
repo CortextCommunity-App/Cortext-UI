@@ -269,3 +269,4 @@ After meaningful feature, architecture, route, or status changes:
 - update `docs/ROUTE_MAP.md` if routes changed
 - update `docs/NEXT_STEPS.md` if priorities changed
 - keep completed, partially completed, planned, and known issues clearly separated
+    

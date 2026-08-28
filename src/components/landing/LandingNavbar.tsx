@@ -3,16 +3,19 @@
 import Link from "next/link";
 import { CortexLogo } from "@/components/shared/CortexLogo";
 import { Button } from "@/components/ui/button";
-
-const navLinks = [
-  { label: "Features", href: "/#features" },
-  { label: "Questions", href: "/#questions" },
-  { label: "Lessons", href: "/#lessons" },
-  { label: "Challenges", href: "/#challenges" },
-  { label: "Community", href: "/#community" },
-];
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { useTranslation } from "@/store/use-language-store";
 
 export function LandingNavbar() {
+  const { dict } = useTranslation();
+
+  const navLinks = [
+    { label: dict.nav.questions, href: "/#questions" },
+    { label: dict.nav.faq, href: "/#faq" },
+    { label: dict.nav.leaderboard, href: "/leaderboard" },
+    { label: dict.nav.events, href: "/events" },
+  ];
+
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--color-light-gray)] bg-white/95 backdrop-blur">
       <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:gap-6 sm:px-6">
@@ -33,14 +36,18 @@ export function LandingNavbar() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          <LanguageSwitcher />
           <Button asChild variant="ghost" className="px-2 text-[var(--color-primary-blue)] hover:bg-[var(--color-light-gray)] sm:px-4">
-            <Link href="/login">Login</Link>
+            <Link href="/login">{dict.nav.login}</Link>
           </Button>
           <Button
             asChild
             className="rounded-xl bg-[#0B3F8C] px-3 py-2.5 font-semibold !text-white shadow-sm transition hover:bg-[#082B63] hover:!text-white sm:px-5"
           >
-            <Link href="/register"><span className="hidden min-[380px]:inline">Get Started</span><span className="min-[380px]:hidden">Start</span></Link>
+            <Link href="/register">
+              <span className="hidden min-[380px]:inline">{dict.nav.get_started}</span>
+              <span className="min-[380px]:hidden">{dict.nav.start}</span>
+            </Link>
           </Button>
         </div>
       </div>
