@@ -1,16 +1,23 @@
+"use client";
+
 import Link from "next/link";
+import { JetBrains_Mono } from "next/font/google";
 import {
-  Calendar,
-  GraduationCap,
   Link2,
-  MapPin,
   Pencil,
   Share2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/users/UserAvatar";
+import { cn } from "@/lib/utils";
 import type { ProfileUser } from "./types";
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
 
 type ProfileHeaderProps = {
   user: ProfileUser;
@@ -23,152 +30,156 @@ type ProfileHeaderProps = {
 };
 
 export function ProfileHeader({ user, stats }: ProfileHeaderProps) {
-  const currentSkills = user.topics?.length
-    ? user.topics
-    : ["Spring Boot", "Next.js", "PostgreSQL", "JavaScript", "React"];
-
   return (
-    <div className="w-full">
-      {/* Cover Image Banner */}
-      <div className="relative h-36 sm:h-48 w-full overflow-hidden rounded-2xl bg-gradient-to-r from-primary via-primary/80 to-blue-600">
-        <div className="pointer-events-none absolute inset-0 bg-black/10" />
+    <div className="w-full overflow-hidden rounded-2xl sm:rounded-3xl border border-slate-200 bg-white shadow-2xs">
+      {/* Task 1: IDE-Style Header Window Frame */}
+      <div className="flex h-10 items-center justify-between border-b border-slate-200/80 bg-slate-100/80 px-4">
+        {/* 3 Muted Traffic-Light Dots */}
+        <div className="flex items-center gap-2">
+          <span className="h-3 w-3 rounded-full bg-rose-400/60 border border-rose-300/40" />
+          <span className="h-3 w-3 rounded-full bg-amber-400/60 border border-amber-300/40" />
+          <span className="h-3 w-3 rounded-full bg-emerald-400/60 border border-emerald-300/40" />
+        </div>
+
+        {/* Center File Path in Monospace */}
+        <div className={cn("text-xs font-mono text-slate-500 font-medium", jetbrainsMono.className)}>
+          ~/cortex/users/{user.username || "me"}.ts
+        </div>
+
+        {/* Active Environment Status */}
+        <div className={cn("hidden sm:flex items-center gap-1.5 text-[11px] font-mono text-slate-400", jetbrainsMono.className)}>
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          <span>active</span>
+        </div>
       </div>
 
-      {/* Profile Header Details (Overlapping Avatar) */}
-      <div className="px-4 sm:px-6">
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-          {/* Avatar overlapping cover banner */}
-          <div className="-mt-12 sm:-mt-14">
-            <UserAvatar
-              name={user.name}
-              imageUrl={user.profileImagePath}
-              size="lg"
-              className="h-24 w-24 sm:h-28 sm:w-28 rounded-full border-4 border-background bg-background shadow-md"
-              fallbackClassName="text-2xl sm:text-3xl font-bold"
-            />
-          </div>
+      {/* Task 2: CLI-Inspired Profile Header Details */}
+      <div className="p-5 sm:p-7 space-y-5">
+        <div className="flex flex-col sm:flex-row items-start gap-5">
+          {/* Avatar next to CLI block */}
+          <UserAvatar
+            name={user.name}
+            imageUrl={user.profileImagePath}
+            size="lg"
+            className="size-20 sm:size-24 rounded-2xl ring-2 ring-slate-200 bg-white shadow-2xs shrink-0"
+            fallbackClassName="text-2xl sm:text-3xl font-bold text-[#082B63]"
+          />
 
-          {/* Action buttons */}
-          <div className="flex items-center gap-2 pt-2 sm:pt-0">
-            <Button
-              variant="outline"
-              size="sm"
-              className="rounded-xl border-border bg-background hover:bg-muted text-xs font-medium h-8"
+          <div className="flex-1 min-w-0 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#082B63]">
+                  {user.name}
+                </h1>
+                <Badge className="rounded-full border border-primary/20 bg-primary/10 text-primary px-2.5 py-0.5 text-xs font-semibold shadow-none">
+                  {user.role}
+                </Badge>
+              </div>
+
+              {/* Action buttons */}
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold h-8 px-3 shadow-2xs"
+                >
+                  <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                  <span>Edit Profile</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 rounded-xl text-slate-400 hover:text-slate-700"
+                  aria-label="Share Profile"
+                >
+                  <Share2 className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+
+            {/* Terminal-Style CLI Metadata Block */}
+            <div
+              className={cn(
+                "rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2 text-xs font-mono text-slate-600 space-y-1 leading-relaxed",
+                jetbrainsMono.className,
+              )}
             >
-              <Pencil className="mr-1.5 h-3.5 w-3.5" />
-              <span>Edit Profile</span>
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 rounded-xl text-muted-foreground hover:text-foreground"
-              aria-label="Share Profile"
-            >
-              <Share2 className="h-4 w-4" />
-            </Button>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span className="text-slate-400 font-semibold">$ user.meta</span>
+                <span>
+                  <span className="text-purple-600">const</span> username ={" "}
+                  <span className="text-amber-600 font-medium">{`"@${user.username || "me"}"`}</span>
+                </span>
+                {user.location && (
+                  <span>
+                    location: <span className="text-amber-600 font-medium">{`"${user.location}"`}</span>
+                  </span>
+                )}
+                {user.university && (
+                  <span>
+                    univ: <span className="text-amber-600 font-medium">{`"${user.university}"`}</span>
+                  </span>
+                )}
+                {user.joined && (
+                  <span>
+                    joined: <span className="text-slate-800 font-medium">{`"${user.joined}"`}</span>
+                  </span>
+                )}
+                {user.socialLinks?.portfolio && (
+                  <Link
+                    href={user.socialLinks.portfolio}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-primary hover:underline"
+                  >
+                    <Link2 className="h-3 w-3" />
+                    <span>portfolio</span>
+                  </Link>
+                )}
+              </div>
+            </div>
+
+            {/* Bio */}
+            {user.bio && (
+              <p className="text-sm leading-relaxed text-slate-600">
+                {user.bio}
+              </p>
+            )}
           </div>
         </div>
 
-        {/* User Identity & Role */}
-        <div className="mt-3 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              {user.name}
-            </h1>
-            <Badge variant="secondary" className="rounded-full px-2.5 py-0.5 text-xs font-medium">
-              {user.role}
-            </Badge>
-          </div>
-          <p className="text-sm font-medium text-muted-foreground">
-            {user.title || user.focus}
-          </p>
-        </div>
-
-        {/* Bio */}
-        {user.bio && (
-          <p className="mt-3 max-w-3xl text-sm leading-relaxed text-foreground/90">
-            {user.bio}
-          </p>
-        )}
-
-        {/* Meta Details Row: Location, University, Joined Date, etc. (No boxes) */}
-        <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
-          {user.location && (
-            <div className="flex items-center gap-1.5">
-              <MapPin className="h-3.5 w-3.5 text-muted-foreground/80" />
-              <span>{user.location}</span>
-            </div>
-          )}
-          {user.university && (
-            <div className="flex items-center gap-1.5">
-              <GraduationCap className="h-3.5 w-3.5 text-muted-foreground/80" />
-              <span>{user.university}</span>
-            </div>
-          )}
-          {user.joined && (
-            <div className="flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5 text-muted-foreground/80" />
-              <span>Joined {user.joined}</span>
-            </div>
-          )}
-          {user.socialLinks?.portfolio && (
-            <Link
-              href={user.socialLinks.portfolio}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-1.5 hover:text-primary transition-colors"
-            >
-              <Link2 className="h-3.5 w-3.5 text-muted-foreground/80" />
-              <span className="truncate max-w-[200px]">
-                {user.socialLinks.portfolio.replace(/^https?:\/\//, "")}
-              </span>
-            </Link>
-          )}
-        </div>
-
-        {/* Borderless Stats Row (GitHub/Twitter style) */}
+        {/* Task 2: Terminal Status Bar Row (Low-Profile Monospace Strip) */}
         {stats && (
-          <div className="mt-4 flex flex-wrap items-center gap-5 pt-3 border-t border-border/60 text-sm">
-            <div>
-              <span className="font-bold text-foreground">
-                {stats.reputation.toLocaleString()}
-              </span>{" "}
-              <span className="text-muted-foreground text-xs">Reputation</span>
-            </div>
-            <div>
-              <span className="font-bold text-foreground">
-                {stats.questionsAsked.toLocaleString()}
-              </span>{" "}
-              <span className="text-muted-foreground text-xs">Questions</span>
-            </div>
-            <div>
-              <span className="font-bold text-foreground">
-                {stats.answersGiven.toLocaleString()}
-              </span>{" "}
-              <span className="text-muted-foreground text-xs">Answers</span>
-            </div>
-            <div>
-              <span className="font-bold text-foreground">
-                {stats.badgesEarned.toLocaleString()}
-              </span>{" "}
-              <span className="text-muted-foreground text-xs">Badges</span>
+          <div className="border-t border-slate-200/80 pt-4">
+            <div
+              className={cn(
+                "flex flex-wrap items-center gap-2 sm:gap-6 rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-2.5 text-xs font-mono text-slate-700",
+                jetbrainsMono.className,
+              )}
+            >
+              <div className="flex items-center gap-1.5">
+                <span className="text-slate-400 uppercase text-[10px] font-bold">STATUS</span>
+                <span className="font-bold text-[#0B3F8C]">{stats.reputation.toLocaleString()}</span>
+                <span className="text-slate-500">Reputation</span>
+              </div>
+              <span className="text-slate-300 hidden sm:inline">|</span>
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold text-slate-900">{stats.questionsAsked.toLocaleString()}</span>
+                <span className="text-slate-500">Questions</span>
+              </div>
+              <span className="text-slate-300 hidden sm:inline">|</span>
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold text-slate-900">{stats.answersGiven.toLocaleString()}</span>
+                <span className="text-slate-500">Answers</span>
+              </div>
+              <span className="text-slate-300 hidden sm:inline">|</span>
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold text-slate-900">{stats.badgesEarned.toLocaleString()}</span>
+                <span className="text-slate-500">Badges</span>
+              </div>
             </div>
           </div>
         )}
-
-        {/* Current Stack / Skills Badges */}
-        <div className="mt-4 flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-medium text-muted-foreground mr-1">Skills:</span>
-          {currentSkills.map((tag) => (
-            <Badge
-              key={tag}
-              variant="secondary"
-              className="rounded-lg px-2.5 py-0.5 text-xs font-normal text-muted-foreground bg-muted/60 hover:bg-muted"
-            >
-              {tag}
-            </Badge>
-          ))}
-        </div>
       </div>
     </div>
   );
