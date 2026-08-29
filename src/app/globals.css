@@ -687,3 +687,10 @@ button {
     }
   }
 }
+
+#qr-reader video {
+  transform: scaleX(-1);
+  -webkit-transform: scaleX(-1);
+  object-fit: cover;
+  border-radius: 1rem;
+}

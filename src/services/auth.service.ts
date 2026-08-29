@@ -1,4 +1,8 @@
 import apiClient, { unwrapApi } from '@/lib/api-client';
+import { signIn } from 'next-auth/react';
+import { findMockUserByEmail } from '@/lib/mock-users';
+import { getRoleRedirectPath } from '@/lib/role-redirect';
+import type { LoginInput } from '@/lib/validations/auth';
 import {
   ApiResponse,
   AuthResponse,
@@ -11,6 +15,40 @@ import {
   UserSummary,
   VerifyOtpRequest,
 } from '@/types/api.types';
+
+export async function loginWithCredentials(data: LoginInput): Promise<{
+  success: boolean;
+  message: string;
+  redirectTo?: string;
+}> {
+  const user = findMockUserByEmail(data.email);
+  if (!user || user.password !== data.password) {
+    return {
+      success: false,
+      message: "Invalid email or password.",
+    };
+  }
+
+  const result = await signIn("credentials", {
+    email: data.email,
+    password: data.password,
+    redirect: false,
+  });
+
+  if (result?.error) {
+    return {
+      success: false,
+      message: "Invalid credentials.",
+    };
+  }
+
+  const redirectTo = getRoleRedirectPath(user.role);
+  return {
+    success: true,
+    message: "Login successful.",
+    redirectTo,
+  };
+}
 
 export const authService = {
   async register(data: RegisterRequest): Promise<RegisterResponse> {

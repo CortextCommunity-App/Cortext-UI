@@ -1,5 +1,6 @@
 import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { getSession, signOut } from 'next-auth/react';
+import { sileo } from 'sileo';
 import { ApiResponse } from '@/types/api.types';
 
 const API_BASE_URL =
@@ -57,6 +58,20 @@ apiClient.interceptors.response.use(
         localStorage.removeItem('token');
         await signOut({ redirect: true, callbackUrl: '/login' });
       }
+    } else if (error.response?.data?.errors && Array.isArray(error.response.data.errors) && error.response.data.errors.length > 0) {
+      // Show field validation error toast
+      const firstError = error.response.data.errors[0];
+      if (typeof window !== 'undefined') {
+        sileo.error({
+          title: 'Validation Error',
+          description: `${firstError.field}: ${firstError.message}`,
+        });
+      }
+    } else if (error.response?.data?.message && typeof window !== 'undefined') {
+      sileo.error({
+        title: 'Request Failed',
+        description: error.response.data.message,
+      });
     }
     return Promise.reject(error);
   }
@@ -69,8 +84,8 @@ export async function unwrapApi<T>(promise: Promise<AxiosResponse<ApiResponse<T>
   try {
     const res = await promise;
     return res.data.data;
-  } catch (error: any) {
-    if (error.response?.data?.message) {
+  } catch (error: unknown) {
+    if (axios.isAxiosError(error) && error.response?.data?.message) {
       throw new Error(error.response.data.message);
     }
     throw error;

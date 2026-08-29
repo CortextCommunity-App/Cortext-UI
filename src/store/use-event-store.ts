@@ -16,6 +16,7 @@ export type CalendarEvent = {
   description?: string;  // rich description for the detail page
   organizerId?: string;  // ID of the event creator
   attendeeIds?: string[]; // IDs of registered users
+  checkedInAttendeeIds?: string[]; // IDs of checked-in users
 };
 
 type EventStore = {
@@ -26,6 +27,7 @@ type EventStore = {
   updateEvent: (id: string, updates: Partial<Omit<CalendarEvent, "id">>) => void;
   deleteEvent: (id: string) => void;
   registerUserForEvent: (eventId: string, userId: string) => void;
+  checkInAttendee: (eventId: string, userId: string) => boolean;
   clearEvents: () => void;
 };
 
@@ -153,6 +155,27 @@ export const useEventStore = create<EventStore>()(
             };
           }),
         }));
+      },
+      checkInAttendee: (eventId, userId) => {
+        let wasUpdated = false;
+        set((state) => ({
+          events: state.events.map((event) => {
+            if (event.id !== eventId) return event;
+            const currentCheckedIn = event.checkedInAttendeeIds ?? [];
+            if (currentCheckedIn.includes(userId)) {
+              wasUpdated = true;
+              return event;
+            }
+            wasUpdated = true;
+            const currentAttendees = event.attendeeIds ?? [];
+            return {
+              ...event,
+              attendeeIds: currentAttendees.includes(userId) ? currentAttendees : [...currentAttendees, userId],
+              checkedInAttendeeIds: [...currentCheckedIn, userId],
+            };
+          }),
+        }));
+        return wasUpdated;
       },
       clearEvents: () => set({ events: [] }),
     }),

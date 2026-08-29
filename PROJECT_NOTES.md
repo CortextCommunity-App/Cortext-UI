@@ -8,6 +8,53 @@ Maintain a stable mock-data frontend demo and keep documentation accurate for fu
 
 ## Recently Completed
 
+- Strict Visibility Rules for QR Actions & Attendee Roster ([`events/[id]/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(protected)/events/[id]/page.tsx)):
+  - **Scenario A (Unregistered User, `!isUserRegistered && !isManager`)**: Displays only the primary "Register for Event" / RSVP dialog button. Hides all QR ticket and scanner actions.
+  - **Scenario B (Registered Student, `isUserRegistered && !isManager`)**: Replaces registration button with green confirmed badge (`✓ Registration Confirmed`) and "View My Ticket & QR Pass" button. Hides scanner and attendee roster.
+  - **Scenario C (Admin / Event Organizer, `isManager`)**: Displays gradient "Scan Attendee QR" camera button, "View Attendee Roster" button, and the full interactive "Manage Attendees" roster.
+
+- Global `#qr-reader video` CSS Mirror & Rounded Styling ([`globals.css`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/globals.css), [`EventScannerDialog.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/events/EventScannerDialog.tsx)):
+  - Added global and scoped `#qr-reader video` CSS rules (`transform: scaleX(-1); -webkit-transform: scaleX(-1); object-fit: cover; border-radius: 1rem;`) ensuring standard horizontal mirror orientation and clean rounded border display.
+  - Strict built-in webcam hardware filter and enlarged 280x280 QR scan frame verified.
+
+- Strict Built-In Webcam Hardware Lock & Enlarged QR Frame ([`EventScannerDialog.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/events/EventScannerDialog.tsx)):
+  - **Strict Built-In Filter**: Queries `Html5Qrcode.getCameras()`, strictly rejects virtual and phone link devices (`redmi`, `phone`, `link`, `virtual`, `obs`, `droid`, `iriun`, `ipwebcam`), and locks onto internal laptop camera hardware (`usb`, `integrated`, `uvc`, `webcam`, `internal`, `front`, `hd camera`).
+  - **Enlarged QR Scan Frame**: Increased `qrbox` dimensions to `280x280` and the glowing reticle container to `w-[270px] h-[270px]` for faster, higher-tolerance QR pass detection.
+  - **Clean Teardown**: Guaranteed stream stop and clear on modal unmount / close.
+
+- Physical Laptop Webcam Device ID Enforcement via `Html5Qrcode` ([`EventScannerDialog.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/events/EventScannerDialog.tsx)):
+  - **Device Filtering**: Discovers cameras via `Html5Qrcode.getCameras()`, strictly filtering out phone and virtual devices (`redmi`, `phone`, `link`, `virtual`, `obs`, `droid`, `iriun`), and selecting physical laptop hardware (`usb`, `integrated`, `uvc`, `webcam`, `internal`, `camera`).
+  - **Explicit Device Initialization**: Binds directly to `laptopCam.id` with `Html5Qrcode.start()` on `#qr-reader` with 15 FPS and `aspectRatio: 1.0`.
+  - **Mirrored Video & Strict Cleanup**: Applied `transform: scaleX(-1)` to `#qr-reader video` for mirror orientation and guaranteed `stop().then(() => clear())` on unmount.
+
+- Direct Webcam Initialization in Event QR Scanner Modal ([`EventScannerDialog.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/events/EventScannerDialog.tsx)):
+  - **Removed Camera Selector UI**: Completely removed the camera dropdown selector row so the modal connects directly and seamlessly to the laptop's front webcam.
+  - **Direct Webcam Constraints**: Automatically initializes `{ facingMode: "user" }` on modal open and strictly tears down/stops all media tracks on modal close or unmount.
+  - **Mirrored Video & Frosted Styling**: Retained `transform: scaleX(-1)` mirrored video preview, glowing orange crosshairs scan reticle, live pulse indicator (`● Auto-detecting QR ticket code`), and frosted white modal aesthetic.
+
+- Light-Themed Frosted White Event QR Scanner Modal ([`EventScannerDialog.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/events/EventScannerDialog.tsx)):
+  - **Frosted White Container**: Replaced dark navy container with `bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-3xl p-6 shadow-2xl max-w-md w-full`.
+  - **Clean Header & Live Badge**: `text-xl font-bold text-slate-900` with orange QR icon and soft blue `LIVE SCANNER` status badge (`bg-blue-50 text-blue-700 border border-blue-200/60 font-mono text-[11px]`).
+  - **Camera Selector Row**: Styled with `bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2` and white dropdown select.
+  - **Square Viewfinder with Crosshairs**: `aspect-square rounded-2xl overflow-hidden border border-slate-200 bg-slate-950` with glowing orange reticle, laser animation, and `scale-x-[-1]` mirrored video preview.
+  - **Auto-Detection**: Integrated video frame QR scan loop and subtle pulse status indicator (`● Auto-detecting QR ticket code`). Removed manual ID input form entirely.
+
+- Event Camera Scanner Mirrored Video & Streamlined Modal ([`EventScannerDialog.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/events/EventScannerDialog.tsx)):
+  - **Mirrored Video Preview**: Applied horizontal flip (`transform: scaleX(-1)`) to the scanner `<video>` element for natural, mirror-like camera feedback.
+  - **Streamlined Scanner UI**: Removed obsolete mock simulation test buttons, keeping only the focused live video viewfinder and the manual Ticket/Attendee ID input verification form.
+  - **API Check-In Dispatch**: Dispatches check-in to `/events/{id}/check-in` on scan, awards +20 reputation points, and presents verified status badges.
+
+- Event Camera Scanner Integrated Webcam Priority & Device Switcher ([`EventScannerDialog.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/events/EventScannerDialog.tsx)):
+  - **Prioritized Integrated Webcams**: Enumerates available video input devices via `navigator.mediaDevices.enumerateDevices()` and prefers laptop integrated cameras (`/integrated|internal|webcam|facetime|front|hd camera|built-in|laptop/i`) over wireless/phone-linked cameras (`Redmi K40 Gaming`, Phone Link, virtual devices).
+  - **Camera Switcher Dropdown**: Rendered sleek monospace device selector at the top of the scanner modal allowing seamless hot-switching between connected cameras.
+  - **Strict Stream Lifecycle & Cleanup**: Cleanly stops all previous tracks before re-initializing streams and frees video device locks immediately upon modal closure or unmount.
+
+- Event QR Ticket Pass & Live Camera Scanner Workflow ([`events/[id]/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(protected)/events/[id]/page.tsx), [`EventTicketModal.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/events/EventTicketModal.tsx)):
+  - **Task 5 Event Pass**: "View QR Ticket" modal with branded frosted ticket card, event metadata, attendee identification, crisp deterministic SVG QR code matrix, and "Download Ticket" canvas-based image export.
+  - **Task 5 Camera QR Scanner**: Admin/Organizer live camera scanner dialog with animated laser reticle, device camera selector, live test scan buttons, +20 reputation points automatic award with notification, and real-time Attendee Roster check-in badge update.
+  - **Task 1 Environment & API Client**: Configured `.env.local` (`NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_WS_BASE_URL`, `NEXT_PUBLIC_STORAGE_BASE_URL`), verified `next.config.ts` remote patterns, and enhanced `src/lib/api-client.ts` with token forwarding, `ApiResponse<T>` unwrapping, and `sileo` validation error toasts.
+  - **Tasks 2, 3, 4 Alignment**: Verified Question Details (`/questions/[id]`), Leaderboard Top 3 Podium (`/leaderboard`), and Admin Command Center (`/admin`) tabbed IDE container and KPI deck.
+
 - Fixed `Toaster` `setState-in-render` Console Error ([`QuestionDetailView.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/questions/QuestionDetailView.tsx)):
   - Removed side-effect calls (`sileo.success()` / secondary `setState` calls) from inside `useState` functional updater callbacks in `handleToggleQuestionUpvote`, `handleToggleVerifyAnswer`, and `handleToggleBookmark`.
   - Side effects now execute cleanly in event handler scope, eliminating the React `Cannot update a component (Toaster) while rendering a different component` console warning.
