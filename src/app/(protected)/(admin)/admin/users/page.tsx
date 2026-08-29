@@ -1,18 +1,27 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
+import Link from "next/link";
+import { JetBrains_Mono } from "next/font/google";
 import { 
   Search, 
   MoreHorizontal, 
   Shield, 
   Ban, 
   Trash2, 
-  Unlock,
-  Users
+  Unlock, 
+  Users, 
+  GraduationCap, 
+  ShieldCheck, 
+  Activity, 
+  UserX, 
+  Filter,
+  User as UserIcon,
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react";
 import { sileo } from "sileo";
 
-import { Card, CardContent } from "@/components/ui/card";
 import { 
   Table, 
   TableBody, 
@@ -58,6 +67,13 @@ import {
   AlertDialogHeader, 
   AlertDialogTitle 
 } from "@/components/ui/alert-dialog";
+import { cn } from "@/lib/utils";
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
 
 interface UserItem {
   id: string;
@@ -130,25 +146,59 @@ export default function AdminUsersPage() {
   const [users, setUsers] = useState<UserItem[]>(INITIAL_USERS);
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
 
   // Interaction Dialog States
   const [userToEdit, setUserToEdit] = useState<UserItem | null>(null);
   const [newRole, setNewRole] = useState<"student" | "instructor" | "admin">("student");
+  const [userToSuspend, setUserToSuspend] = useState<UserItem | null>(null);
   const [userToDelete, setUserToDelete] = useState<UserItem | null>(null);
 
+  // Quick stats calculation
+  const stats = useMemo(() => {
+    const total = users.length;
+    const students = users.filter((u) => u.role === "student").length;
+    const instructors = users.filter((u) => u.role === "instructor").length;
+    const active = users.filter((u) => u.status === "Active").length;
+    const suspended = users.filter((u) => u.status === "Suspended").length;
+    return { total, students, instructors, active, suspended };
+  }, [users]);
+
+  // Handlers for search & filter that reset page
+  const handleSearchChange = (value: string) => {
+    setSearchQuery(value);
+    setCurrentPage(1);
+  };
+
+  const handleRoleFilterChange = (role: string) => {
+    setRoleFilter(role);
+    setCurrentPage(1);
+  };
+
   // Filtered lists
-  const filteredUsers = users.filter((user) => {
-    const matchesSearch = 
-      user.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      user.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      user.username.toLowerCase().includes(searchQuery.toLowerCase());
-      
-    const matchesRole = 
-      roleFilter === "all" || 
-      user.role === roleFilter;
-      
-    return matchesSearch && matchesRole;
-  });
+  const filteredUsers = useMemo(() => {
+    return users.filter((user) => {
+      const matchesSearch = 
+        user.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        user.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        user.username.toLowerCase().includes(searchQuery.toLowerCase());
+        
+      const matchesRole = 
+        roleFilter === "all" || 
+        user.role === roleFilter;
+        
+      return matchesSearch && matchesRole;
+    });
+  }, [users, searchQuery, roleFilter]);
+
+  // Paginated user list
+  const totalPages = Math.ceil(filteredUsers.length / itemsPerPage) || 1;
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const paginatedUsers = useMemo(() => {
+    const startIndex = (safeCurrentPage - 1) * itemsPerPage;
+    return filteredUsers.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredUsers, safeCurrentPage, itemsPerPage]);
 
   // Action handlers
   const handleEditRoleClick = (user: UserItem) => {
@@ -168,25 +218,31 @@ export default function AdminUsersPage() {
     setUserToEdit(null);
   };
 
-  const handleToggleSuspend = (user: UserItem) => {
-    const isSuspending = user.status === "Active";
+  const handleSuspendClick = (user: UserItem) => {
+    setUserToSuspend(user);
+  };
+
+  const handleConfirmSuspendToggle = () => {
+    if (!userToSuspend) return;
+    const isSuspending = userToSuspend.status === "Active";
     const nextStatus = isSuspending ? "Suspended" : "Active";
     
     setUsers(prev => 
-      prev.map(u => u.id === user.id ? { ...u, status: nextStatus } : u)
+      prev.map(u => u.id === userToSuspend.id ? { ...u, status: nextStatus } : u)
     );
     
     if (isSuspending) {
       sileo.success({
         title: "Account Suspended",
-        description: `Access has been suspended for ${user.fullName}.`
+        description: `Access has been suspended for ${userToSuspend.fullName}.`
       });
     } else {
       sileo.success({
         title: "Account Restored",
-        description: `Access has been restored for ${user.fullName}.`
+        description: `Access has been restored for ${userToSuspend.fullName}.`
       });
     }
+    setUserToSuspend(null);
   };
 
   const handleDeleteClick = (user: UserItem) => {
@@ -207,24 +263,27 @@ export default function AdminUsersPage() {
     switch (role) {
       case "student":
         return (
-          <Badge variant="default" className="rounded-full bg-[#EAF3FF] hover:bg-[#EAF3FF] text-[#0B3F8C] border-0 px-2.5 py-0.5 font-semibold text-xs shadow-none">
-            Student
-          </Badge>
+          <span className={cn("inline-flex items-center gap-1 font-mono text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/60 px-2.5 py-0.5 rounded-md", jetbrainsMono.className)}>
+            <GraduationCap className="h-3 w-3 text-indigo-600" />
+            student
+          </span>
         );
       case "instructor":
         return (
-          <Badge variant="secondary" className="rounded-full bg-[#FFF4E8] hover:bg-[#FFF4E8] text-[#F58220] border-0 px-2.5 py-0.5 font-semibold text-xs shadow-none">
-            Instructor
-          </Badge>
+          <span className={cn("inline-flex items-center gap-1 font-mono text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/60 px-2.5 py-0.5 rounded-md", jetbrainsMono.className)}>
+            <ShieldCheck className="h-3 w-3 text-amber-600" />
+            instructor
+          </span>
         );
       case "admin":
         return (
-          <Badge variant="destructive" className="rounded-full bg-destructive/10 hover:bg-destructive/15 text-destructive border border-destructive/20 px-2.5 py-0.5 font-semibold text-xs shadow-none">
-            Admin
-          </Badge>
+          <span className={cn("inline-flex items-center gap-1 font-mono text-[11px] font-semibold bg-purple-50 text-purple-700 border border-purple-200/60 px-2.5 py-0.5 rounded-md", jetbrainsMono.className)}>
+            <Shield className="h-3 w-3 text-purple-600" />
+            admin
+          </span>
         );
       default:
-        return <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-xs font-semibold">{role}</Badge>;
+        return <Badge variant="outline" className="font-mono text-xs">{role}</Badge>;
     }
   };
 
@@ -239,208 +298,402 @@ export default function AdminUsersPage() {
 
   return (
     <div className="relative w-full max-w-none space-y-6">
-      {/* Decorative Blur Background Elements */}
-      <div className="pointer-events-none absolute -left-10 top-10 h-52 w-52 rounded-full bg-[#6FA8DC]/5 blur-3xl" />
-      <div className="pointer-events-none absolute right-12 top-24 h-28 w-28 rounded-full bg-[#F58220]/5 blur-3xl" />
-
-
-
-      {/* Search Toolbar & Filter */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0B3F8C]/60" />
-          <Input
-            placeholder="Search by name, username or email..."
-            className="pl-10 h-11 text-sm bg-white"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
+      {/* Ultra-Minimal Telemetry Strip */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-6">
+        {/* Card 1: Total Members */}
+        <div className="rounded-xl border border-slate-200/70 bg-white p-4 shadow-none transition-colors hover:border-slate-300">
+          <div className="flex items-center justify-between">
+            <span className={cn("font-mono text-[11px] font-medium uppercase tracking-wider text-slate-400", jetbrainsMono.className)}>
+              Total Members
+            </span>
+            <Users className="h-4 w-4 text-slate-400" />
+          </div>
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className={cn("font-mono text-2xl font-bold text-slate-900", jetbrainsMono.className)}>
+              {stats.total}
+            </span>
+            <span className={cn("font-mono text-xs text-slate-400", jetbrainsMono.className)}>
+              +12% this mo
+            </span>
+          </div>
         </div>
-        <div className="w-full sm:w-[200px]">
-          <Select value={roleFilter} onValueChange={setRoleFilter}>
-            <SelectTrigger className="h-11 bg-white border-border text-[#082B63] font-medium">
-              <SelectValue placeholder="Filter by Role" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Roles</SelectItem>
-              <SelectItem value="student">Student</SelectItem>
-              <SelectItem value="instructor">Instructor</SelectItem>
-              <SelectItem value="admin">Admin</SelectItem>
-            </SelectContent>
-          </Select>
+
+        {/* Card 2: Active Students */}
+        <div className="rounded-xl border border-slate-200/70 bg-white p-4 shadow-none transition-colors hover:border-slate-300">
+          <div className="flex items-center justify-between">
+            <span className={cn("font-mono text-[11px] font-medium uppercase tracking-wider text-slate-400", jetbrainsMono.className)}>
+              Active Students
+            </span>
+            <GraduationCap className="h-4 w-4 text-slate-400" />
+          </div>
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className={cn("font-mono text-2xl font-bold text-slate-900", jetbrainsMono.className)}>
+              {stats.students}
+            </span>
+            <span className={cn("font-mono text-xs text-slate-400", jetbrainsMono.className)}>
+              50% total
+            </span>
+          </div>
+        </div>
+
+        {/* Card 3: Verified Mentors */}
+        <div className="rounded-xl border border-slate-200/70 bg-white p-4 shadow-none transition-colors hover:border-slate-300">
+          <div className="flex items-center justify-between">
+            <span className={cn("font-mono text-[11px] font-medium uppercase tracking-wider text-slate-400", jetbrainsMono.className)}>
+              Verified Mentors
+            </span>
+            <ShieldCheck className="h-4 w-4 text-slate-400" />
+          </div>
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className={cn("font-mono text-2xl font-bold text-slate-900", jetbrainsMono.className)}>
+              {stats.instructors}
+            </span>
+            <span className={cn("font-mono text-xs text-slate-400", jetbrainsMono.className)}>
+              100% verified
+            </span>
+          </div>
+        </div>
+
+        {/* Card 4: System Status */}
+        <div className="rounded-xl border border-slate-200/70 bg-white p-4 shadow-none transition-colors hover:border-slate-300">
+          <div className="flex items-center justify-between">
+            <span className={cn("font-mono text-[11px] font-medium uppercase tracking-wider text-slate-400", jetbrainsMono.className)}>
+              System Status
+            </span>
+            <Activity className="h-4 w-4 text-slate-400" />
+          </div>
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className={cn("font-mono text-2xl font-bold text-slate-900", jetbrainsMono.className)}>
+              {stats.active}
+            </span>
+            <span className={cn("font-mono text-xs text-slate-400 inline-flex items-center gap-1.5", jetbrainsMono.className)}>
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              100% live
+            </span>
+          </div>
         </div>
       </div>
 
-      {/* Data Table Container */}
-      <Card className="rounded-xl border border-border bg-card text-card-foreground shadow-sm flex flex-col gap-0 overflow-hidden">
-        <CardContent className="p-0">
-          {filteredUsers.length > 0 ? (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-[#F8FAFC]/50 hover:bg-[#F8FAFC]/50 border-b border-border">
-                    <TableHead className="py-4 font-semibold text-[#082B63]">User</TableHead>
-                    <TableHead className="py-4 font-semibold text-[#082B63]">Email</TableHead>
-                    <TableHead className="py-4 font-semibold text-[#082B63]">Role</TableHead>
-                    <TableHead className="py-4 font-semibold text-[#082B63]">Status</TableHead>
-                    <TableHead className="py-4 font-semibold text-[#082B63]">Joined Date</TableHead>
-                    <TableHead className="py-4 font-semibold text-[#082B63] text-right pr-6">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredUsers.map((user) => (
-                    <TableRow key={user.id} className="border-b border-border hover:bg-muted/30">
-                      {/* User Column (Avatar + Name) */}
-                      <TableCell className="py-4">
-                        <div className="flex items-center gap-3 pl-1">
-                          <Avatar className="h-9 w-9 border border-border shadow-sm">
-                            <AvatarFallback className="bg-[#EAF3FF] text-[#0B3F8C] font-bold text-xs">
-                              {getInitials(user.fullName)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div className="flex flex-col min-w-0">
-                            <span className="font-semibold text-[#082B63] truncate">
-                              {user.fullName}
-                            </span>
-                            <span className="text-xs text-[#1F2937]/50 font-medium truncate">
-                              @{user.username}
-                            </span>
-                          </div>
-                        </div>
-                      </TableCell>
+      {/* Unified IDE Workspace Window */}
+      <div className="w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+        {/* IDE Window Title Bar */}
+        <div className="flex h-10 items-center justify-between border-b border-slate-200/80 bg-slate-100/80 px-4">
+          {/* Left: 3 Muted Traffic Light Dots */}
+          <div className="flex items-center gap-2">
+            <span className="h-3 w-3 rounded-full bg-rose-400/60 border border-rose-300/40" />
+            <span className="h-3 w-3 rounded-full bg-amber-400/60 border border-amber-300/40" />
+            <span className="h-3 w-3 rounded-full bg-emerald-400/60 border border-emerald-300/40" />
+          </div>
 
-                      {/* Email Column */}
-                      <TableCell className="py-4 text-[#1F2937]/80 font-medium">
-                        {user.email}
-                      </TableCell>
+          {/* Center: File Path */}
+          <div className={cn("text-xs font-mono text-slate-500 font-medium", jetbrainsMono.className)}>
+            ~/cortex/admin/users.json
+          </div>
 
-                      {/* Role Column */}
-                      <TableCell className="py-4">
-                        {getRoleBadge(user.role)}
-                      </TableCell>
+          {/* Right: Live Member Status */}
+          <div className={cn("flex items-center gap-1.5 text-[11px] font-mono text-slate-400", jetbrainsMono.className)}>
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="hidden sm:inline">records // live ({filteredUsers.length})</span>
+            <span className="sm:hidden">{filteredUsers.length} users</span>
+          </div>
+        </div>
 
-                      {/* Status Column */}
-                      <TableCell className="py-4">
-                        <div className="flex items-center gap-2">
-                          <span 
-                            className={`h-2.5 w-2.5 rounded-full ${
-                              user.status === "Active" 
-                                ? "bg-emerald-500 shadow-[0_0_8px_#10b981]" 
-                                : "bg-red-500 shadow-[0_0_8px_#ef4444]"
-                            }`} 
-                          />
-                          <span className={`text-xs font-semibold ${
-                            user.status === "Active" ? "text-emerald-600" : "text-red-500"
-                          }`}>
-                            {user.status}
+        {/* Search & Filter Toolbar */}
+        <div className="flex flex-col gap-3 p-4 sm:p-5 border-b border-slate-100 bg-white sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Input
+              placeholder="Search by name, username, or email..."
+              className="h-9 rounded-xl border-slate-200 bg-slate-50/50 pl-9 pr-4 shadow-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/10 text-xs sm:text-sm text-slate-800"
+              value={searchQuery}
+              onChange={(e) => handleSearchChange(e.target.value)}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={cn("hidden md:inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-slate-400 uppercase tracking-wider mr-1", jetbrainsMono.className)}>
+              <Filter className="h-3 w-3" />
+              role:
+            </span>
+            {[
+              { id: "all", label: "All Roles" },
+              { id: "student", label: "Students" },
+              { id: "instructor", label: "Instructors" },
+              { id: "admin", label: "Admins" },
+            ].map((tab) => {
+              const isActive = roleFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => handleRoleFilterChange(tab.id)}
+                  className={cn(
+                    "rounded-lg px-3 py-1 text-xs font-mono transition-all duration-150 active:scale-[0.96] border cursor-pointer font-medium",
+                    isActive
+                      ? "bg-orange-500 hover:bg-orange-600 border-orange-500 text-white shadow-sm font-semibold"
+                      : "bg-slate-50 border-slate-200/80 text-slate-700 hover:bg-slate-100 hover:text-slate-900 font-normal",
+                    jetbrainsMono.className,
+                  )}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Data Table */}
+        <div className="overflow-x-auto">
+          {paginatedUsers.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-slate-50/70 hover:bg-slate-50/70 border-b border-slate-200/80">
+                  <TableHead className={cn("py-3 text-xs font-mono font-bold text-slate-500 uppercase tracking-wider pl-5", jetbrainsMono.className)}>
+                    User
+                  </TableHead>
+                  <TableHead className={cn("py-3 text-xs font-mono font-bold text-slate-500 uppercase tracking-wider", jetbrainsMono.className)}>
+                    Email
+                  </TableHead>
+                  <TableHead className={cn("py-3 text-xs font-mono font-bold text-slate-500 uppercase tracking-wider", jetbrainsMono.className)}>
+                    Role
+                  </TableHead>
+                  <TableHead className={cn("py-3 text-xs font-mono font-bold text-slate-500 uppercase tracking-wider", jetbrainsMono.className)}>
+                    Status
+                  </TableHead>
+                  <TableHead className={cn("py-3 text-xs font-mono font-bold text-slate-500 uppercase tracking-wider", jetbrainsMono.className)}>
+                    Joined Date
+                  </TableHead>
+                  <TableHead className={cn("py-3 text-xs font-mono font-bold text-slate-500 uppercase tracking-wider text-right pr-6", jetbrainsMono.className)}>
+                    Actions
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {paginatedUsers.map((user) => (
+                  <TableRow key={user.id} className="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
+                    {/* User Column (Avatar + Name) */}
+                    <TableCell className="py-3.5 pl-5">
+                      <div className="flex items-center gap-3">
+                        <Avatar className="h-8 w-8 ring-1 ring-slate-200">
+                          <AvatarFallback className={cn("bg-slate-100 text-slate-700 font-bold text-xs", jetbrainsMono.className)}>
+                            {getInitials(user.fullName)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex flex-col min-w-0">
+                          <Link 
+                            href={`/users/${user.username}`}
+                            className="font-semibold text-sm text-[#082B63] hover:text-blue-600 transition-colors truncate"
+                          >
+                            {user.fullName}
+                          </Link>
+                          <span className={cn("text-xs text-slate-400 font-mono truncate", jetbrainsMono.className)}>
+                            @{user.username}
                           </span>
                         </div>
-                      </TableCell>
+                      </div>
+                    </TableCell>
 
-                      {/* Joined Date Column */}
-                      <TableCell className="py-4 text-xs font-semibold text-[#0B3F8C]/65">
+                    {/* Email Column */}
+                    <TableCell className="py-3.5">
+                      <span className={cn("font-mono text-xs text-slate-600", jetbrainsMono.className)}>
+                        {user.email}
+                      </span>
+                    </TableCell>
+
+                    {/* Role Column */}
+                    <TableCell className="py-3.5">
+                      {getRoleBadge(user.role)}
+                    </TableCell>
+
+                    {/* Status Column */}
+                    <TableCell className="py-3.5">
+                      <div className="flex items-center gap-1.5">
+                        <span 
+                          className={cn(
+                            "h-2 w-2 rounded-full",
+                            user.status === "Active" 
+                              ? "bg-emerald-500" 
+                              : "bg-rose-500"
+                          )} 
+                        />
+                        <span className={cn(
+                          "text-xs font-mono font-medium",
+                          user.status === "Active" ? "text-emerald-700" : "text-rose-600",
+                          jetbrainsMono.className
+                        )}>
+                          {user.status}
+                        </span>
+                      </div>
+                    </TableCell>
+
+                    {/* Joined Date Column */}
+                    <TableCell className="py-3.5">
+                      <span className={cn("font-mono text-xs text-slate-500", jetbrainsMono.className)}>
                         {user.joinedDate}
-                      </TableCell>
+                      </span>
+                    </TableCell>
 
-                      {/* Actions Column */}
-                      <TableCell className="py-4 text-right pr-6">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button 
-                              variant="ghost" 
-                              className="h-8 w-8 p-0 rounded-lg hover:bg-[#0B3F8C]/10 text-[#082B63]/75 hover:text-[#0B3F8C]"
+                    {/* Actions Column */}
+                    <TableCell className="py-3.5 text-right pr-6">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button 
+                            variant="ghost" 
+                            size="icon"
+                            className="h-7 w-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                          >
+                            <span className="sr-only">Open menu</span>
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-48 rounded-xl border-slate-200 shadow-md p-1">
+                          <DropdownMenuLabel className="px-2.5 py-1 text-[11px] font-mono text-slate-400 uppercase tracking-wider">
+                            Manage User
+                          </DropdownMenuLabel>
+                          <DropdownMenuSeparator className="my-1" />
+                          
+                          {/* 1. View Profile */}
+                          <DropdownMenuItem asChild>
+                            <Link
+                              href={`/users/${user.username}`}
+                              className="flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer"
                             >
-                              <span className="sr-only">Open menu</span>
-                              <MoreHorizontal className="h-4.5 w-4.5" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-[180px] rounded-xl border-border bg-popover text-popover-foreground p-1.5 shadow-lg">
-                            <DropdownMenuLabel className="px-2.5 py-1.5 text-xs text-[#0B3F8C]/60 uppercase tracking-wider font-bold">
-                              Actions
-                            </DropdownMenuLabel>
-                            <DropdownMenuSeparator className="bg-border my-1" />
-                            <DropdownMenuItem 
-                              onClick={() => handleEditRoleClick(user)}
-                              className="flex items-center gap-2 px-2.5 py-2 text-sm text-[#082B63] hover:bg-[#EAF3FF]/60 rounded-lg cursor-pointer"
-                            >
-                              <Shield className="h-4 w-4 text-[#0B3F8C]" />
-                              <span>Edit Role</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem 
-                              onClick={() => handleToggleSuspend(user)}
-                              className={`flex items-center gap-2 px-2.5 py-2 text-sm rounded-lg cursor-pointer ${
-                                user.status === "Active" 
-                                  ? "text-red-600 hover:bg-red-50/50" 
-                                  : "text-emerald-600 hover:bg-emerald-50/50"
-                              }`}
-                            >
-                              {user.status === "Active" ? (
-                                <>
-                                  <Ban className="h-4 w-4 text-red-500" />
-                                  <span>Suspend Account</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Unlock className="h-4 w-4 text-emerald-500" />
-                                  <span>Activate Account</span>
-                                </>
-                              )}
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator className="bg-border my-1" />
-                            <DropdownMenuItem 
-                              onClick={() => handleDeleteClick(user)}
-                              className="flex items-center gap-2 px-2.5 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg cursor-pointer font-medium"
-                            >
-                              <Trash2 className="h-4 w-4 text-red-500" />
-                              <span>Delete User</span>
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                              <UserIcon className="h-3.5 w-3.5 text-slate-500" />
+                              <span>View Profile</span>
+                            </Link>
+                          </DropdownMenuItem>
+
+                          {/* 2. Change Role */}
+                          <DropdownMenuItem 
+                            onClick={() => handleEditRoleClick(user)}
+                            className="flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer"
+                          >
+                            <Shield className="h-3.5 w-3.5 text-blue-600" />
+                            <span>Change Role</span>
+                          </DropdownMenuItem>
+
+                          {/* 3. Suspend / Reactivate Account */}
+                          <DropdownMenuItem 
+                            onClick={() => handleSuspendClick(user)}
+                            className={cn(
+                              "flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium rounded-lg cursor-pointer",
+                              user.status === "Active" 
+                                ? "text-amber-700 hover:bg-amber-50" 
+                                : "text-emerald-700 hover:bg-emerald-50"
+                            )}
+                          >
+                            {user.status === "Active" ? (
+                              <>
+                                <Ban className="h-3.5 w-3.5 text-amber-600" />
+                                <span>Suspend Account</span>
+                              </>
+                            ) : (
+                              <>
+                                <Unlock className="h-3.5 w-3.5 text-emerald-600" />
+                                <span>Reactivate Account</span>
+                              </>
+                            )}
+                          </DropdownMenuItem>
+
+                          <DropdownMenuSeparator className="my-1" />
+
+                          {/* 4. Delete User */}
+                          <DropdownMenuItem 
+                            onClick={() => handleDeleteClick(user)}
+                            className="flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                            <span>Delete User</span>
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           ) : (
             <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
-              <div className="rounded-2xl bg-muted p-4 text-muted-foreground mb-3 border border-border">
-                <Users className="h-8 w-8" />
+              <div className="rounded-2xl bg-slate-100 p-4 text-slate-400 mb-3 border border-slate-200/80">
+                <UserX className="h-8 w-8" />
               </div>
-              <h3 className="font-semibold text-lg text-[#082B63]">No members found</h3>
-              <p className="text-sm text-[#1F2937]/50 mt-1 max-w-sm">
-                We couldn&apos;t find any platform members matching your search query or role filter.
+              <h3 className="font-semibold text-base text-[#082B63]">No users match your filter</h3>
+              <p className="text-xs text-slate-500 mt-1 max-w-sm">
+                Try searching with a different name, email, or reset the role filter.
               </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSearchQuery("");
+                  setRoleFilter("all");
+                }}
+                className="mt-4 rounded-xl text-xs font-mono"
+              >
+                Clear filters
+              </Button>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
 
-      {/* Edit Role Dialog */}
+        {/* Table Footer & Pagination */}
+        <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between border-t border-slate-200/80 bg-slate-50/50">
+          <p className={cn("text-xs font-mono text-slate-500", jetbrainsMono.className)}>
+            Showing {filteredUsers.length > 0 ? (safeCurrentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(safeCurrentPage * itemsPerPage, filteredUsers.length)} of {filteredUsers.length} users
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={safeCurrentPage <= 1}
+              onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+              className={cn("h-8 rounded-xl px-3 text-xs font-mono border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 transition-all active:scale-[0.98]", jetbrainsMono.className)}
+            >
+              <ChevronLeft className="mr-1 h-3.5 w-3.5" />
+              Previous
+            </Button>
+            <span className={cn("text-xs font-mono text-slate-500 px-1", jetbrainsMono.className)}>
+              Page {safeCurrentPage} of {totalPages}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={safeCurrentPage >= totalPages}
+              onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+              className={cn("h-8 rounded-xl px-3 text-xs font-mono border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 transition-all active:scale-[0.98]", jetbrainsMono.className)}
+            >
+              Next
+              <ChevronRight className="ml-1 h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* Edit / Change Role Dialog */}
       <Dialog open={!!userToEdit} onOpenChange={(open) => { if (!open) setUserToEdit(null); }}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold text-[#082B63]">Edit User Role</DialogTitle>
-            <DialogDescription className="text-sm text-[#1F2937]/60">
-              Update platform access permissions for <span className="font-semibold text-[#082B63]">{userToEdit?.fullName}</span>.
+            <DialogTitle className="text-lg font-bold text-[#082B63]">Change User Role</DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Update platform access permissions for <span className="font-semibold text-slate-800">{userToEdit?.fullName}</span>.
             </DialogDescription>
           </DialogHeader>
-          <div className="py-4 space-y-4">
-            <div className="space-y-2">
-              <label className="text-xs font-semibold uppercase tracking-wider text-[#0B3F8C] block">
-                Assign Role
+          <div className="py-3 space-y-3">
+            <div className="space-y-1.5">
+              <label className="text-xs font-mono font-semibold text-slate-700 block">
+                ASSIGN ROLE
               </label>
               <Select 
                 value={newRole} 
                 onValueChange={(val) => setNewRole(val as "student" | "instructor" | "admin")}
               >
-                <SelectTrigger className="w-full bg-white h-11 border-border text-[#082B63]">
+                <SelectTrigger className="w-full bg-slate-50/50 h-10 border-slate-200 text-xs font-mono text-slate-800 rounded-xl">
                   <SelectValue placeholder="Select role" />
                 </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="student">Student</SelectItem>
-                  <SelectItem value="instructor">Instructor</SelectItem>
-                  <SelectItem value="admin">Admin (Full Access)</SelectItem>
+                <SelectContent className="rounded-xl">
+                  <SelectItem value="student">Student (Questions, Forum, Practice)</SelectItem>
+                  <SelectItem value="instructor">Instructor (Assignments, Endorsements, Reviews)</SelectItem>
+                  <SelectItem value="admin">Admin (Full Platform Control & Moderation)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -449,13 +702,13 @@ export default function AdminUsersPage() {
             <Button 
               variant="outline" 
               onClick={() => setUserToEdit(null)}
-              className="h-10 rounded-xl border-border bg-background text-foreground hover:bg-muted"
+              className="h-9 rounded-xl text-xs font-medium"
             >
               Cancel
             </Button>
             <Button 
               onClick={handleSaveRole}
-              className="h-10 rounded-xl bg-[#0B3F8C] text-white hover:bg-[#082B63] font-semibold"
+              className="h-9 rounded-xl bg-blue-600 text-white hover:bg-blue-700 text-xs font-medium shadow-sm transition-all active:scale-[0.98]"
             >
               Save Changes
             </Button>
@@ -463,22 +716,63 @@ export default function AdminUsersPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete User Confirmation Alert Dialog */}
-      <AlertDialog open={!!userToDelete} onOpenChange={(open) => { if (!open) setUserToDelete(null); }}>
-        <AlertDialogContent>
+      {/* Suspend / Reactivate Confirmation Dialog */}
+      <AlertDialog open={!!userToSuspend} onOpenChange={(open) => { if (!open) setUserToSuspend(null); }}>
+        <AlertDialogContent className="max-w-md rounded-2xl">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-xl font-bold text-red-600">Delete User Account</AlertDialogTitle>
-            <AlertDialogDescription className="text-sm text-[#1F2937]/65">
-              Are you absolutely sure you want to delete the account for <span className="font-semibold text-[#082B63]">{userToDelete?.fullName}</span>? This action cannot be undone and will permanently delete the account, questions, answers, and messages from the platform.
+            <AlertDialogTitle className={cn(
+              "text-lg font-bold",
+              userToSuspend?.status === "Active" ? "text-amber-600" : "text-emerald-600"
+            )}>
+              {userToSuspend?.status === "Active" ? "Suspend User Account?" : "Reactivate User Account?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-slate-600 leading-relaxed">
+              {userToSuspend?.status === "Active" ? (
+                <>
+                  Are you sure you want to suspend <span className="font-semibold text-slate-900">{userToSuspend?.fullName}</span> (@{userToSuspend?.username})? They will temporarily lose posting and discussion privileges.
+                </>
+              ) : (
+                <>
+                  Are you sure you want to restore full community access for <span className="font-semibold text-slate-900">{userToSuspend?.fullName}</span> (@{userToSuspend?.username})?
+                </>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setUserToDelete(null)}>
+          <AlertDialogFooter className="gap-2 sm:gap-0">
+            <AlertDialogCancel onClick={() => setUserToSuspend(null)} className="rounded-xl text-xs">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={handleConfirmSuspendToggle}
+              className={cn(
+                "rounded-xl h-9 px-4 text-xs font-semibold text-white shadow-sm",
+                userToSuspend?.status === "Active"
+                  ? "bg-amber-600 hover:bg-amber-700"
+                  : "bg-emerald-600 hover:bg-emerald-700"
+              )}
+            >
+              {userToSuspend?.status === "Active" ? "Suspend Account" : "Reactivate Account"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete User Confirmation Alert Dialog */}
+      <AlertDialog open={!!userToDelete} onOpenChange={(open) => { if (!open) setUserToDelete(null); }}>
+        <AlertDialogContent className="max-w-md rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-lg font-bold text-rose-600">Delete User Account</AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-slate-600 leading-relaxed">
+              Are you sure you want to permanently delete <span className="font-semibold text-slate-900">{userToDelete?.fullName}</span> (@{userToDelete?.username})? All associated posts, reputation points, and demo discussions will be removed. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 sm:gap-0">
+            <AlertDialogCancel onClick={() => setUserToDelete(null)} className="rounded-xl text-xs">
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction 
               onClick={handleDeleteConfirm}
-              className="bg-red-600 hover:bg-red-700 text-white rounded-xl h-10 px-4 font-semibold shadow-sm"
+              className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl h-9 px-4 text-xs font-semibold shadow-sm"
             >
               Delete Account
             </AlertDialogAction>

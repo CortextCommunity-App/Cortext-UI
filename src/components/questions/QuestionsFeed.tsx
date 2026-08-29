@@ -34,12 +34,16 @@ export function QuestionsFeed({ currentUser }: QuestionsFeedProps) {
   const isInstructor =
     typeof currentUser.role === "string" &&
     currentUser.role.toLowerCase() === "instructor";
+  const isAdmin =
+    typeof currentUser.role === "string" &&
+    currentUser.role.toLowerCase() === "admin";
 
   const [activeTab, setActiveTab] = useState("Latest");
   const [activeTopic, setActiveTopic] = useState<string | null>(null);
   const [savedOverrides, setSavedOverrides] = useState<Record<string, boolean>>({});
   const [endorsedOverrides, setEndorsedOverrides] = useState<Record<string, boolean>>({});
   const persistedQuestions = useQuestionStore((state) => state.questions);
+  const deletedQuestionIds = useQuestionStore((state) => state.deletedQuestionIds);
   const hasHydrated = useQuestionStore((state) => state.hasHydrated);
   const reputationHydrated = useReputationStore((state) => state.hasHydrated);
   useReputationStore((state) => state.userStates[currentUser.id]);
@@ -51,8 +55,8 @@ export function QuestionsFeed({ currentUser }: QuestionsFeedProps) {
 
   const questions = useMemo(() => {
     const mergedQuestions = hasHydrated
-      ? getMergedQuestions(persistedQuestions, mockQuestions)
-      : mockQuestions;
+      ? getMergedQuestions(persistedQuestions, mockQuestions, deletedQuestionIds)
+      : mockQuestions.filter((q) => !deletedQuestionIds?.includes(q.id));
 
     return mergedQuestions.map((question) => {
       let q = question;
@@ -68,7 +72,7 @@ export function QuestionsFeed({ currentUser }: QuestionsFeedProps) {
       }
       return q;
     });
-  }, [endorsedOverrides, hasHydrated, persistedQuestions, savedOverrides]);
+  }, [deletedQuestionIds, endorsedOverrides, hasHydrated, persistedQuestions, savedOverrides]);
 
   const filteredQuestions = useMemo(() => {
     const list = [...questions];
@@ -218,6 +222,7 @@ export function QuestionsFeed({ currentUser }: QuestionsFeedProps) {
                     question={question}
                     onToggleSaved={handleToggleSaved}
                     isInstructor={isInstructor}
+                    isAdmin={isAdmin}
                     onVerify={handleToggleVerify}
                     isVerified={endorsedOverrides[question.id]}
                   />
@@ -268,6 +273,8 @@ export function QuestionsFeed({ currentUser }: QuestionsFeedProps) {
               contributors={topContributors}
               snapshot={snapshot}
               isInstructor={isInstructor}
+              isAdmin={isAdmin}
+              totalQuestionsCount={questions.length}
             />
           </aside>
         </div>

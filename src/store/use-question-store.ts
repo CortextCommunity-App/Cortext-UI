@@ -38,6 +38,7 @@ type AnswerUpdateInput = {
 
 type QuestionStore = {
   questions: MockQuestion[];
+  deletedQuestionIds: string[];
   hasHydrated: boolean;
   setHasHydrated: (value: boolean) => void;
   syncQuestion: (question: MockQuestion) => MockQuestion;
@@ -177,9 +178,14 @@ function sortQuestionsByActivity(left: MockQuestion, right: MockQuestion) {
 export function getMergedQuestions(
   persistedQuestions: MockQuestion[],
   seedQuestions: MockQuestion[],
+  deletedQuestionIds: string[] = [],
 ) {
-  const persistedSorted = [...persistedQuestions].sort(sortQuestionsByActivity);
-  const merged = [...persistedSorted, ...seedQuestions];
+  const deletedSet = new Set(deletedQuestionIds);
+  const persistedSorted = [...persistedQuestions]
+    .filter((q) => !deletedSet.has(q.id))
+    .sort(sortQuestionsByActivity);
+  const seedFiltered = seedQuestions.filter((q) => !deletedSet.has(q.id));
+  const merged = [...persistedSorted, ...seedFiltered];
   const seen = new Set<string>();
 
   return merged.filter((question) => {
@@ -196,8 +202,9 @@ export function findQuestionById(
   id: string,
   persistedQuestions: MockQuestion[],
   seedQuestions: MockQuestion[],
+  deletedQuestionIds: string[] = [],
 ) {
-  return getMergedQuestions(persistedQuestions, seedQuestions).find(
+  return getMergedQuestions(persistedQuestions, seedQuestions, deletedQuestionIds).find(
     (question) => question.id === id,
   ) ?? null;
 }
@@ -206,6 +213,7 @@ export const useQuestionStore = create<QuestionStore>()(
   persist(
     (set, get) => ({
       questions: [],
+      deletedQuestionIds: [],
       hasHydrated: false,
       setHasHydrated: (value) => set({ hasHydrated: value }),
       syncQuestion: (question) => {
@@ -415,14 +423,11 @@ export const useQuestionStore = create<QuestionStore>()(
         return true;
       },
       deleteQuestion: (questionId) => {
-        const existingQuestion = get().questions.find((question) => question.id === questionId);
-
-        if (!existingQuestion) {
-          return false;
-        }
-
         set((state) => ({
           questions: state.questions.filter((question) => question.id !== questionId),
+          deletedQuestionIds: state.deletedQuestionIds?.includes(questionId)
+            ? state.deletedQuestionIds
+            : [...(state.deletedQuestionIds || []), questionId],
         }));
 
         return true;

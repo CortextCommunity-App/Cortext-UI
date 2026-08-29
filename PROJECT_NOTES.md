@@ -8,6 +8,27 @@ Maintain a stable mock-data frontend demo and keep documentation accurate for fu
 
 ## Recently Completed
 
+- Minimalist Split-Card KPI Layout & User Management ([`admin/users/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(protected)/(admin)/admin/users/page.tsx)):
+  - **Minimalist Split-Card KPI Deck**: Replaced wrapper cards with a 4-column responsive grid (`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6`) of individual split cards (`relative bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm`).
+  - **2px Top Accent Lines**:
+    - `Total Members`: `before:bg-blue-500` + `Users` icon + count (`6`) + `+12% monthly` pill.
+    - `Active Students`: `before:bg-indigo-500` + `GraduationCap` icon + count (`3`) + `50% ratio` pill.
+    - `Verified Mentors`: `before:bg-orange-500` + `ShieldCheck` icon + count (`2`) + `100% verified` pill.
+    - `Live Sessions`: `before:bg-emerald-500` + `Activity` icon + count (`5`) + live pulsing green dot `99.9% uptime` pill.
+  - **Functional Row Action Dropdown (`...`)**: Built Radix/Shadcn `DropdownMenu` on each user row containing **"View Profile"** (`/users/[username]`), **"Change Role"**, **"Suspend Account" / "Reactivate Account"** with confirmation dialogs, and **"Delete User"**.
+  - **Active Filter Styling & Pagination**: Styled role filters with brand orange accent (`bg-orange-500`) and added table footer with record count and pagination.
+
+- Admin Login Redirection & Platform Moderation Dashboard Integration ([`login/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(auth)/login/page.tsx), [`navigation.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/config/navigation.ts), [`QuestionsRightPanel.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/questions/QuestionsRightPanel.tsx)):
+  - **Admin Login Redirection**: Fixed `getSafeRedirectPath` in `src/app/(auth)/login/page.tsx` so `callbackUrl === null` safely falls back to `result.redirectTo` (`/admin` for Admin, `/questions` for Student/Instructor).
+  - **Admin Sidebar Navigation**: Added `Questions Feed` (`/questions`) to `adminNavigation` in `src/config/navigation.ts` so administrators can directly navigate between their Admin Dashboard and the community feed to moderate content.
+  - **Platform Moderation Right Snapshot**: Updated right panel in `QuestionsRightPanel.tsx` when viewed by an Admin to show "Platform Moderation" with platform-wide metrics (Total Questions, Verified / Endorsed, Active Topics, Active Members) instead of student learning metrics.
+
+- Contextual Admin Moderation Controls for Question Feed & Details ([`QuestionCard.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/questions/QuestionCard.tsx), [`QuestionsFeed.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/questions/QuestionsFeed.tsx), [`QuestionDetailView.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/questions/QuestionDetailView.tsx), [`use-question-store.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/store/use-question-store.ts)):
+  - **Contextual 3-Dot Moderation Menu**: Added `MoreHorizontal` dropdown menu in the top-right corner of question cards rendered exclusively for users with the `ADMIN` role (completely hidden for `STUDENT` and `INSTRUCTOR`).
+  - **Delete Question Confirmation**: Integrated `AlertDialog` delete confirmation modal with destructive action calling `deleteQuestion(id)` in Zustand store and showing `sileo.success` toast.
+  - **Suspend / Ban User Modal**: Integrated `Dialog` modal allowing admins to select violation reason (Spam, Inappropriate Behavior, Academic Dishonesty, etc.) and duration (24h, 3d, 7d, 30d, Permanent) with a destructive "Ban User" submit action.
+  - **View User Details Link**: Linked directly to `/admin/users?id=[userId]` for seamless user management navigation.
+
 - Unified Single-Window Developer Workspace & Secondary Orange Accents for Events ([`CalendarWrapper.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/events/CalendarWrapper.tsx), [`EventListView.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/events/EventListView.tsx)):
   - **Task 1: Active Category Filter Pill Accent**: Updated active filter pill classes from blue to brand secondary orange accent (`bg-orange-500 hover:bg-orange-600 text-white shadow-sm font-medium border-orange-500`).
   - **Task 2: Active View & Tab Accents**: Updated active view mode switcher (`calendar` vs `list`) to `text-orange-600 bg-orange-50 border-orange-200 font-bold`, active file tab (`events.tsx` / `registered.json` / `managed.json`) to `data-[state=active]:border-orange-500 data-[state=active]:text-orange-600`, and active today cell highlight in FullCalendar to orange (`bg-orange-50/60`, `text-orange-600 font-bold`).

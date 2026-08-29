@@ -23,6 +23,7 @@ export function QuestionDetailRoute({
   currentUser,
 }: QuestionDetailRouteProps) {
   const persistedQuestions = useQuestionStore((state) => state.questions);
+  const deletedQuestionIds = useQuestionStore((state) => state.deletedQuestionIds);
   const hasHydrated = useQuestionStore((state) => state.hasHydrated);
 
   useEffect(() => {
@@ -35,8 +36,12 @@ export function QuestionDetailRoute({
       return null;
     }
 
-    return findQuestionById(questionId, persistedQuestions, mockQuestions) ?? initialQuestion;
-  }, [initialQuestion, isHydrated, persistedQuestions, questionId]);
+    if (deletedQuestionIds?.includes(questionId)) {
+      return null;
+    }
+
+    return findQuestionById(questionId, persistedQuestions, mockQuestions, deletedQuestionIds) ?? initialQuestion;
+  }, [deletedQuestionIds, initialQuestion, isHydrated, persistedQuestions, questionId]);
 
   if (!isHydrated) {
     return (

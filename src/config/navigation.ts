@@ -60,6 +60,7 @@ export const adminNavigation: NavigationSection[] = [
     title: "Admin",
     items: [
       { label: "Dashboard", href: "/admin", icon: SquaresFour },
+      { label: "Questions Feed", href: "/questions", icon: ChatsCircle },
       { label: "Messages", href: "/messages", icon: ChatCircleDots },
       { label: "User Management", href: "/admin/users", icon: UserGear },
       {

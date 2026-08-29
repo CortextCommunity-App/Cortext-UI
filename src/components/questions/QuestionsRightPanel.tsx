@@ -28,6 +28,8 @@ type QuestionsRightPanelProps = {
     reputation: number;
   };
   isInstructor?: boolean;
+  isAdmin?: boolean;
+  totalQuestionsCount?: number;
 };
 
 export function QuestionsRightPanel({
@@ -35,16 +37,49 @@ export function QuestionsRightPanel({
   contributors,
   snapshot,
   isInstructor = false,
+  isAdmin = false,
+  totalQuestionsCount = 12,
 }: QuestionsRightPanelProps) {
   return (
     <div className="space-y-5 text-slate-800">
-      {/* Learning Snapshot or Teaching Impact — Developer card */}
+      {/* Learning Snapshot, Teaching Impact, or Moderation Overview — Developer card */}
       <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
         <h3 className="text-sm font-bold text-[#082B63] border-b border-slate-100 pb-2.5">
-          {isInstructor ? "Teaching Impact" : "Your Learning Snapshot"}
+          {isAdmin
+            ? "Platform Moderation"
+            : isInstructor
+              ? "Teaching Impact"
+              : "Your Learning Snapshot"}
         </h3>
         <div className="mt-3.5 grid grid-cols-2 gap-3.5">
-          {isInstructor ? (
+          {isAdmin ? (
+            <>
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
+                <p className={cn("text-xl font-bold font-mono text-slate-900", jetbrainsMono.className)}>
+                  {totalQuestionsCount}
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5">Total Questions</p>
+              </div>
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
+                <p className={cn("text-xl font-bold font-mono text-slate-900", jetbrainsMono.className)}>
+                  {snapshot.savedQuestions || 14}
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5">Verified / Endorsed</p>
+              </div>
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
+                <p className={cn("text-xl font-bold font-mono text-slate-900", jetbrainsMono.className)}>
+                  {topics.length}
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5">Active Topics</p>
+              </div>
+              <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-2.5">
+                <p className={cn("text-xl font-bold font-mono text-blue-600", jetbrainsMono.className)}>
+                  {contributors.length + 38}
+                </p>
+                <p className="text-[11px] text-blue-600/80 mt-0.5 font-medium">Active Members</p>
+              </div>
+            </>
+          ) : isInstructor ? (
             <>
               <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
                 <p className={cn("text-xl font-bold font-mono text-slate-900", jetbrainsMono.className)}>

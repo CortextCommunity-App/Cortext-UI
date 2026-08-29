@@ -36,11 +36,11 @@ export default function LoginPage() {
 
   function getSafeRedirectPath(value: string | null) {
     if (!value) {
-      return "/questions";
+      return null;
     }
 
     if (!value.startsWith("/") || value.startsWith("//")) {
-      return "/questions";
+      return null;
     }
 
     return value;

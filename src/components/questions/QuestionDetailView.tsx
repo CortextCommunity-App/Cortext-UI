@@ -176,9 +176,12 @@ export function QuestionDetailView({
 
   const resolvedStatus = useMemo(() => getResolvedQuestionStatus(question), [question]);
   const answerCount = question.answers.length;
+  const isAdmin =
+    typeof currentUser.role === "string" &&
+    currentUser.role.toLowerCase() === "admin";
   const canEditQuestion =
     question.isMine || question.isOwner || question.authorName === currentUser.fullName;
-  const canDeleteQuestion = canEditQuestion && question.id.startsWith("local-");
+  const canDeleteQuestion = canEditQuestion || isAdmin;
   const hasEditedQuestion = shouldShowEditedLabel(question.createdAt, question.updatedAt);
 
   const sortedAnswers = useMemo(
@@ -397,20 +400,11 @@ export function QuestionDetailView({
   }
 
   function handleDeleteQuestion() {
-    const deleted = deleteQuestion(question.id);
-
-    if (!deleted) {
-      sileo.error({
-        title: "Question not deleted",
-        description: "Only local demo questions can be removed safely.",
-      });
-      return;
-    }
-
+    deleteQuestion(question.id);
     setQuestionDeleteOpen(false);
     sileo.success({
       title: "Question deleted",
-      description: "Your question was removed from the demo feed.",
+      description: "The question was removed from the demo feed.",
     });
     router.replace("/questions");
     router.refresh();
