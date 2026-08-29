@@ -4,16 +4,17 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { JetBrains_Mono } from "next/font/google";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import {
   MagnifyingGlass,
-  Plus,
   Funnel,
   CalendarBlank,
   List,
 } from "@phosphor-icons/react";
+import { Calendar, Plus, Ticket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -27,11 +28,17 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Ticket } from "lucide-react";
 import { CreateEventDialog } from "@/components/events/CreateEventDialog";
 import { EventListView } from "@/components/events/EventListView";
 import { useEventStore, type CalendarEvent } from "@/store/use-event-store";
+import { cn } from "@/lib/utils";
 import { sileo } from "sileo";
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
 
 type CalendarWrapperProps = {
   role: string;
@@ -118,139 +125,215 @@ export default function CalendarWrapper({
 
   function renderEventContent(eventInfo: any) {
     const eventType = eventInfo.event.extendedProps.eventType;
-    
-    let colorClasses = "bg-blue-100 text-blue-700 border border-blue-200/50";
+    const start = eventInfo.event.start;
+    const timeStr = start
+      ? new Intl.DateTimeFormat("en-US", {
+          hour: "numeric",
+          minute: "2-digit",
+          hour12: true,
+        }).format(start)
+      : "";
+
+    let barColor = "bg-blue-500";
+    let bgClasses = "bg-blue-50/80 border-blue-200/70 text-blue-900";
     if (eventType === "Workshop") {
-      colorClasses = "bg-yellow-100 text-yellow-700 border border-yellow-200/50";
+      barColor = "bg-amber-500";
+      bgClasses = "bg-amber-50/80 border-amber-200/70 text-amber-900";
     } else if (eventType === "Seminar" || eventType === "Tech Talk") {
-      colorClasses = "bg-purple-100 text-purple-700 border border-purple-200/50";
+      barColor = "bg-purple-500";
+      bgClasses = "bg-purple-50/80 border-purple-200/70 text-purple-900";
+    } else if (eventType === "Hackathon") {
+      barColor = "bg-emerald-500";
+      bgClasses = "bg-emerald-50/80 border-emerald-200/70 text-emerald-900";
     }
 
     return (
       <div
-        className={`flex items-center w-full rounded-full px-2 py-0.5 text-xs font-semibold shadow-2xs truncate ${colorClasses}`}
-        title={eventInfo.event.title}
+        className={cn(
+          "flex items-center w-full rounded-lg border pl-1.5 pr-2 py-1 text-[11px] font-medium shadow-2xs gap-1.5 truncate cursor-pointer transition-colors hover:opacity-95",
+          bgClasses,
+        )}
+        title={`${eventInfo.event.title} (${eventType})`}
       >
-        <span className="truncate">{eventInfo.event.title}</span>
+        <span className={cn("w-1 h-3.5 rounded-full shrink-0", barColor)} />
+        {timeStr && (
+          <span className={cn("font-mono text-[10px] opacity-75 shrink-0", jetbrainsMono.className)}>
+            {timeStr} •
+          </span>
+        )}
+        <span className="truncate font-semibold">{eventInfo.event.title}</span>
       </div>
     );
   }
 
   if (!hasHydrated) {
     return (
-      <div className="flex h-96 w-full items-center justify-center rounded-2xl border border-[#E9EEF5] bg-white">
+      <div className="flex h-96 w-full items-center justify-center rounded-2xl border border-slate-200/80 bg-white">
         <div className="flex flex-col items-center gap-3">
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#0B3F8C] border-t-transparent" />
-          <p className="text-sm font-medium text-[#082B63]">Loading Calendar...</p>
+          <p className="text-sm font-mono text-[#082B63]">Loading Calendar...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <Tabs className="w-full space-y-6" defaultValue="browse">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <TabsList className="bg-[#F8FAFC] border border-[#E9EEF5] p-1 rounded-xl h-auto">
+    <div className="w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+      {/* IDE Window Header Bar */}
+      <div className="flex h-10 items-center justify-between border-b border-slate-200/80 bg-slate-100/80 px-4">
+        {/* Left: 3 Muted Traffic-Light Dots */}
+        <div className="flex items-center gap-2">
+          <span className="h-3 w-3 rounded-full bg-rose-400/60 border border-rose-300/40" />
+          <span className="h-3 w-3 rounded-full bg-amber-400/60 border border-amber-300/40" />
+          <span className="h-3 w-3 rounded-full bg-emerald-400/60 border border-emerald-300/40" />
+        </div>
+
+        {/* Center: File Path */}
+        <div className={cn("text-xs font-mono text-slate-500 font-medium", jetbrainsMono.className)}>
+          ~/cortex/events/calendar.tsx
+        </div>
+
+        {/* Task 2: Active View Mode Toggle with Orange Accent */}
+        <div className="flex items-center gap-1 rounded-lg border border-slate-200/80 bg-white p-0.5 shadow-2xs">
+          <button
+            type="button"
+            onClick={() => setViewMode("calendar")}
+            className={cn(
+              "flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-mono font-medium transition-colors duration-150 active:scale-[0.98] cursor-pointer",
+              viewMode === "calendar"
+                ? "text-orange-600 bg-orange-50 border border-orange-200 font-bold"
+                : "text-slate-500 hover:text-slate-900 hover:bg-slate-50 border border-transparent",
+              jetbrainsMono.className,
+            )}
+            title="Calendar View"
+          >
+            <CalendarBlank size={13} weight={viewMode === "calendar" ? "bold" : "regular"} />
+            <span className="hidden sm:inline">calendar</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("list")}
+            className={cn(
+              "flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-mono font-medium transition-colors duration-150 active:scale-[0.98] cursor-pointer",
+              viewMode === "list"
+                ? "text-orange-600 bg-orange-50 border border-orange-200 font-bold"
+                : "text-slate-500 hover:text-slate-900 hover:bg-slate-50 border border-transparent",
+              jetbrainsMono.className,
+            )}
+            title="List View"
+          >
+            <List size={13} weight={viewMode === "list" ? "bold" : "regular"} />
+            <span className="hidden sm:inline">list</span>
+          </button>
+        </div>
+      </div>
+
+      <Tabs className="w-full" defaultValue="browse">
+        {/* Task 2: Flat Sub-Tabs with Orange Border Highlight */}
+        <div className="border-b border-slate-200/80 bg-slate-50/50 px-4">
+          <TabsList className="bg-transparent border-0 p-0 h-auto space-x-2">
             <TabsTrigger
               value="browse"
-              className="rounded-lg px-4 py-2 text-xs font-semibold data-[state=active]:bg-[#0B3F8C] data-[state=active]:text-white transition-all cursor-pointer"
+              className={cn(
+                "flex items-center gap-2 rounded-t-xl px-4 py-2.5 text-xs font-mono font-medium transition-colors duration-150 active:scale-[0.98] cursor-pointer whitespace-nowrap border-b-2 data-[state=active]:border-orange-500 data-[state=active]:text-orange-600 data-[state=active]:bg-white data-[state=active]:font-bold text-slate-500 hover:text-slate-900 hover:bg-slate-100/60 shadow-none -mb-px",
+                jetbrainsMono.className,
+              )}
             >
-              Browse Events
+              <Calendar size={14} className="text-orange-500" />
+              <span>events.tsx</span>
+              <span className="font-sans text-[11px] text-slate-400 font-normal hidden sm:inline">(Browse Events)</span>
             </TabsTrigger>
             {currentUserRole === "ADMIN" ? (
               <TabsTrigger
                 value="managed"
-                className="rounded-lg px-4 py-2 text-xs font-semibold data-[state=active]:bg-[#0B3F8C] data-[state=active]:text-white transition-all cursor-pointer"
+                className={cn(
+                  "flex items-center gap-2 rounded-t-xl px-4 py-2.5 text-xs font-mono font-medium transition-colors duration-150 active:scale-[0.98] cursor-pointer whitespace-nowrap border-b-2 data-[state=active]:border-orange-500 data-[state=active]:text-orange-600 data-[state=active]:bg-white data-[state=active]:font-bold text-slate-500 hover:text-slate-900 hover:bg-slate-100/60 shadow-none -mb-px",
+                  jetbrainsMono.className,
+                )}
               >
-                Managed Events {managedEvents.length > 0 && `(${managedEvents.length})`}
+                <Ticket size={14} />
+                <span>managed.json</span>
+                {managedEvents.length > 0 && (
+                  <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-200/80 text-slate-700 font-semibold">
+                    {managedEvents.length}
+                  </span>
+                )}
               </TabsTrigger>
             ) : (
               <TabsTrigger
                 value="registered"
-                className="rounded-lg px-4 py-2 text-xs font-semibold data-[state=active]:bg-[#0B3F8C] data-[state=active]:text-white transition-all cursor-pointer"
+                className={cn(
+                  "flex items-center gap-2 rounded-t-xl px-4 py-2.5 text-xs font-mono font-medium transition-colors duration-150 active:scale-[0.98] cursor-pointer whitespace-nowrap border-b-2 data-[state=active]:border-orange-500 data-[state=active]:text-orange-600 data-[state=active]:bg-white data-[state=active]:font-bold text-slate-500 hover:text-slate-900 hover:bg-slate-100/60 shadow-none -mb-px",
+                  jetbrainsMono.className,
+                )}
               >
-                My Registrations {registeredEvents.length > 0 && `(${registeredEvents.length})`}
+                <Ticket size={14} />
+                <span>registered.json</span>
+                {registeredEvents.length > 0 && (
+                  <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-200/80 text-slate-700 font-semibold">
+                    {registeredEvents.length}
+                  </span>
+                )}
               </TabsTrigger>
             )}
           </TabsList>
         </div>
 
-        <TabsContent value="browse" className="space-y-6 outline-none">
-          {/* Search and Filters Bar */}
-          <div className="flex flex-col gap-4 rounded-2xl border border-[#E9EEF5] bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+        <TabsContent value="browse" className="outline-none m-0 animate-in fade-in duration-200">
+          {/* Search & Category Filter Toolbar */}
+          <div className="flex flex-col gap-3.5 p-4 sm:p-5 border-b border-slate-100 bg-white sm:flex-row sm:items-center sm:justify-between">
             <div className="relative flex-1 max-w-md">
-              <MagnifyingGlass className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#082B63]/60" />
+              <MagnifyingGlass className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
                 placeholder="Search events by title or location..."
-                className="h-11 rounded-xl border-[#E9EEF5] bg-white pl-11 pr-4 shadow-none focus:border-[#0B3F8C] focus:ring-[color:rgb(11_63_140_/_0.12)] text-sm text-[#1F2937]"
+                className="h-9 rounded-xl border-slate-200 bg-slate-50/50 pl-9 pr-4 shadow-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/10 text-xs sm:text-sm text-slate-800"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              {/* View Mode Toggle */}
-              <div className="flex items-center gap-1 rounded-xl border border-[#E9EEF5] bg-[#F8FAFC] p-1">
-                <button
-                  onClick={() => setViewMode("calendar")}
-                  className={`rounded-lg p-1.5 transition ${
-                    viewMode === "calendar"
-                      ? "bg-[#0B3F8C] text-white shadow-xs"
-                      : "text-[#082B63] hover:bg-[#E9EEF5]/40"
-                  }`}
-                  title="Calendar View"
-                >
-                  <CalendarBlank size={16} weight="bold" />
-                </button>
-                <button
-                  onClick={() => setViewMode("list")}
-                  className={`rounded-lg p-1.5 transition ${
-                    viewMode === "list"
-                      ? "bg-[#0B3F8C] text-white shadow-xs"
-                      : "text-[#082B63] hover:bg-[#E9EEF5]/40"
-                  }`}
-                  title="List View"
-                >
-                  <List size={16} weight="bold" />
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#082B63]/70 uppercase tracking-wider mr-2">
-                  <Funnel size={14} />
-                  Filter:
-                </span>
-                {["All", "Hackathon", "Workshop", "Tech Talk", "Seminar"].map((type) => (
+            {/* Task 1: Category Filters with Orange-500 Accent */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={cn("hidden md:inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-slate-400 uppercase tracking-wider mr-1", jetbrainsMono.className)}>
+                <Funnel size={13} />
+                filter:
+              </span>
+              {["All", "Hackathon", "Workshop", "Tech Talk", "Seminar"].map((type) => {
+                const isActive = filterType === type;
+                return (
                   <button
                     key={type}
+                    type="button"
                     onClick={() => setFilterType(type)}
-                    className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition border ${
-                      filterType === type
-                        ? "bg-[#0B3F8C] border-[#0B3F8C] text-white"
-                        : "bg-white border-[#E9EEF5] text-[#082B63] hover:bg-[#E9EEF5]/40"
-                    }`}
+                    className={cn(
+                      "rounded-lg px-2.5 py-1 text-xs font-mono transition-colors duration-150 active:scale-[0.96] border cursor-pointer",
+                      isActive
+                        ? "bg-orange-500 hover:bg-orange-600 text-white shadow-sm font-medium border-orange-500"
+                        : "bg-slate-50 border-slate-200/80 text-slate-700 hover:bg-slate-100 hover:text-slate-900 font-normal",
+                      jetbrainsMono.className,
+                    )}
                   >
                     {type}
                   </button>
-                ))}
-              </div>
+                );
+              })}
 
               {currentUserRole === "ADMIN" && (
                 <Button
+                  type="button"
                   onClick={handleCreateEventClick}
-                  className="h-9 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 px-4 text-xs font-semibold"
+                  className="h-8 rounded-lg bg-blue-600 text-white hover:bg-blue-700 px-3 text-xs font-medium shadow-sm transition-all duration-150 active:scale-[0.98] cursor-pointer ml-1"
                 >
-                  <Plus size={14} className="mr-1.5" />
-                  Create Event
+                  <Plus className="mr-1 h-3.5 w-3.5" />
+                  <span>Create Event</span>
                 </Button>
               )}
             </div>
           </div>
 
+          {/* Seamless Calendar Grid / List View */}
           {viewMode === "calendar" ? (
-            /* Main Calendar Card */
-            <div className="relative w-full rounded-2xl border border-[#E9EEF5] bg-white p-5 shadow-xs">
+            <div className="p-4 sm:p-6 bg-white">
               <style jsx global>{`
                 /* Hide default fullcalendar borders and customize */
                 .fc-event {
@@ -263,64 +346,73 @@ export default function CalendarWrapper({
                 }
                 
                 .fc .fc-button-group {
-                  gap: 1px;
+                  gap: 2px;
                 }
 
                 .fc .fc-button {
                   background-color: #ffffff !important;
-                  border: 1px solid #E9EEF5 !important;
-                  color: #082B63 !important;
+                  border: 1px solid #e2e8f0 !important;
+                  color: #0f172a !important;
                   font-weight: 600 !important;
-                  font-size: 0.875rem !important;
-                  border-radius: 10px !important;
-                  padding: 0.4rem 0.8rem !important;
-                  transition: all 0.2s ease !important;
-                  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
+                  font-size: 0.8125rem !important;
+                  font-family: var(--font-mono), monospace !important;
+                  border-radius: 8px !important;
+                  padding: 0.35rem 0.75rem !important;
+                  transition: all 0.15s ease !important;
+                  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03) !important;
                   text-transform: capitalize !important;
+                  cursor: pointer !important;
                 }
                 
                 .fc .fc-button:hover {
-                  background-color: #F8FAFC !important;
-                  border-color: #D2DFEE !important;
+                  background-color: #f8fafc !important;
+                  border-color: #cbd5e1 !important;
                 }
 
                 .fc .fc-button:focus {
-                  box-shadow: 0 0 0 3px rgba(11, 63, 140, 0.12) !important;
+                  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.15) !important;
                 }
                 
                 .fc .fc-day-today {
-                  background-color: rgba(234, 242, 255, 0.35) !important;
+                  background-color: rgba(255, 247, 237, 0.6) !important;
+                }
+
+                .fc .fc-day-today .fc-daygrid-day-number {
+                  color: #ea580c !important;
+                  font-weight: 700 !important;
                 }
 
                 .fc .fc-toolbar-title {
-                  font-size: 1.15rem !important;
+                  font-size: 1.125rem !important;
                   font-weight: 700 !important;
-                  color: #082B63 !important;
-                  letter-spacing: -0.02em !important;
+                  color: #082b63 !important;
+                  letter-spacing: -0.01em !important;
                 }
                 
                 .fc-theme-standard td, .fc-theme-standard th {
-                  border-color: #E9EEF5 !important;
+                  border-color: #e2e8f0 !important;
                 }
                 
                 .fc .fc-col-header-cell {
-                  background-color: #F8FAFC !important;
-                  padding: 0.6rem 0 !important;
+                  background-color: #f8fafc !important;
+                  padding: 0.5rem 0 !important;
                 }
 
                 .fc .fc-col-header-cell-cushion {
                   font-size: 0.75rem !important;
                   font-weight: 600 !important;
+                  font-family: var(--font-mono), monospace !important;
                   text-transform: uppercase !important;
                   letter-spacing: 0.05em !important;
-                  color: #6B7280 !important;
+                  color: #64748b !important;
                   text-decoration: none !important;
                 }
 
                 .fc .fc-daygrid-day-number {
-                  font-size: 0.85rem !important;
+                  font-size: 0.8rem !important;
                   font-weight: 600 !important;
-                  color: #1F2937 !important;
+                  font-family: var(--font-mono), monospace !important;
+                  color: #475569 !important;
                   padding: 6px 8px !important;
                   text-decoration: none !important;
                 }
@@ -331,14 +423,13 @@ export default function CalendarWrapper({
 
                 .fc-scroller {
                   scrollbar-width: thin !important;
-                  scrollbar-color: #E9EEF5 transparent !important;
+                  scrollbar-color: #e2e8f0 transparent !important;
                 }
 
-                /* Remove double scrollbar/borders */
                 .fc-theme-standard .fc-scrollgrid {
                   border-radius: 12px;
                   overflow: hidden;
-                  border-color: #E9EEF5 !important;
+                  border-color: #e2e8f0 !important;
                 }
                 
                 .fc-daygrid-day-events {
@@ -354,7 +445,7 @@ export default function CalendarWrapper({
                 }
 
                 .fc-daygrid-day:hover {
-                  background-color: #F8FAFC;
+                  background-color: #f8fafc;
                 }
               `}</style>
 
@@ -369,7 +460,7 @@ export default function CalendarWrapper({
                     headerToolbar={{
                       left: "prev,next today",
                       center: "title",
-                      right: "", // Only month grid needed
+                      right: "",
                     }}
                     height="auto"
                     eventContent={renderEventContent as any}
@@ -379,42 +470,48 @@ export default function CalendarWrapper({
               </div>
 
               {/* Legend bar */}
-              <div className="mt-5 flex flex-wrap gap-4 border-t border-[#E9EEF5] pt-4 text-xs font-semibold text-[#082B63]/80">
-                <span className="text-[#6B7280]">Color Legend:</span>
+              <div className={cn("mt-5 flex flex-wrap items-center gap-4 border-t border-slate-100 pt-4 text-xs font-mono font-medium text-slate-600", jetbrainsMono.className)}>
+                <span className="text-slate-400 font-semibold">$ legend:</span>
                 <div className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-blue-500" />
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
                   <span>Hackathons</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-yellow-500" />
+                  <span className="h-2 w-2 rounded-full bg-amber-500" />
                   <span>Workshops</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-purple-500" />
-                  <span>Seminars & Tech Talks</span>
+                  <span>Seminars &amp; Tech Talks</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-blue-500" />
+                  <span>General Events</span>
                 </div>
               </div>
             </div>
           ) : (
-            <EventListView
-              events={filteredEvents}
-              currentUser={{
-                id: userId,
-                role,
-              }}
-              onEditEvent={(event) => {
-                setEditingEvent(event);
-                setDialogOpen(true);
-              }}
-              onDeleteEvent={(event) => {
-                setEventToDelete(event);
-              }}
-            />
+            <div className="p-4 sm:p-6 bg-white">
+              <EventListView
+                events={filteredEvents}
+                currentUser={{
+                  id: userId,
+                  role,
+                }}
+                onEditEvent={(event) => {
+                  setEditingEvent(event);
+                  setDialogOpen(true);
+                }}
+                onDeleteEvent={(event) => {
+                  setEventToDelete(event);
+                }}
+              />
+            </div>
           )}
         </TabsContent>
 
         {currentUserRole === "ADMIN" ? (
-          <TabsContent value="managed" className="space-y-6 outline-none">
+          <TabsContent value="managed" className="outline-none m-0 p-4 sm:p-6 animate-in fade-in duration-200">
             {managedEvents.length > 0 ? (
               <EventListView
                 events={managedEvents}
@@ -432,21 +529,21 @@ export default function CalendarWrapper({
                 }}
               />
             ) : (
-              <div className="flex h-72 w-full flex-col items-center justify-center rounded-2xl border border-dashed border-[#E9EEF5] bg-white p-8 text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EAF2FF] text-[#0B3F8C] mb-4">
+              <div className="flex h-72 w-full flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-orange-600 mb-4">
                   <Ticket size={28} />
                 </div>
                 <h3 className="text-base font-semibold text-[#082B63]">
                   No managed events yet.
                 </h3>
-                <p className="mt-1.5 max-w-sm text-xs text-[#1F2937]/60">
+                <p className="mt-1.5 max-w-sm text-xs text-slate-500">
                   Create a new event to publish it to the community calendar.
                 </p>
               </div>
             )}
           </TabsContent>
         ) : (
-          <TabsContent value="registered" className="space-y-6 outline-none">
+          <TabsContent value="registered" className="outline-none m-0 p-4 sm:p-6 animate-in fade-in duration-200">
             {registeredEvents.length > 0 ? (
               <EventListView
                 events={registeredEvents}
@@ -464,14 +561,14 @@ export default function CalendarWrapper({
                 }}
               />
             ) : (
-              <div className="flex h-72 w-full flex-col items-center justify-center rounded-2xl border border-dashed border-[#E9EEF5] bg-white p-8 text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EAF2FF] text-[#0B3F8C] mb-4">
+              <div className="flex h-72 w-full flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-orange-600 mb-4">
                   <Ticket size={28} />
                 </div>
                 <h3 className="text-base font-semibold text-[#082B63]">
                   You haven&apos;t registered for any events yet.
                 </h3>
-                <p className="mt-1.5 max-w-sm text-xs text-[#1F2937]/60">
+                <p className="mt-1.5 max-w-sm text-xs text-slate-500">
                   Explore upcoming hackathons, workshops, and tech talks from the Browse Events tab to secure your spot.
                 </p>
               </div>

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Question } from "@phosphor-icons/react";
+import { Question } from "@phosphor-icons/react";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { MockUser } from "@/lib/mock-users";
 import {
@@ -184,10 +185,10 @@ export function QuestionsFeed({ currentUser }: QuestionsFeedProps) {
           <div className="flex items-center gap-3">
             <Button
               asChild
-              className="h-10 rounded-xl bg-primary px-4 text-primary-foreground hover:bg-primary/90"
+              className="h-10 rounded-xl bg-blue-600 px-4 text-white font-medium shadow-sm transition-all duration-150 active:scale-[0.98] hover:bg-blue-700 cursor-pointer"
             >
               <Link href="/questions/ask">
-                <Plus size={16} className="mr-1.5" />
+                <Plus className="mr-1.5 h-4 w-4" />
                 <span>Ask Question</span>
               </Link>
             </Button>
@@ -210,7 +211,7 @@ export function QuestionsFeed({ currentUser }: QuestionsFeedProps) {
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
           <main className="min-w-0">
             {filteredQuestions.length > 0 ? (
-              <div className="divide-y divide-border">
+              <div className="space-y-0">
                 {filteredQuestions.map((question) => (
                   <QuestionCard
                     key={question.id}
@@ -238,10 +239,10 @@ export function QuestionsFeed({ currentUser }: QuestionsFeedProps) {
                   <Button
                     asChild
                     size="sm"
-                    className="rounded-xl bg-primary text-primary-foreground hover:bg-primary/90"
+                    className="rounded-xl bg-blue-600 px-3.5 text-white font-medium shadow-sm transition-all duration-150 active:scale-[0.98] hover:bg-blue-700 cursor-pointer"
                   >
                     <Link href="/questions/ask">
-                      <Plus size={15} className="mr-1" />
+                      <Plus className="mr-1 h-3.5 w-3.5" />
                       <span>Ask Question</span>
                     </Link>
                   </Button>

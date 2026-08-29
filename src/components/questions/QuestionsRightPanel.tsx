@@ -1,15 +1,22 @@
 "use client";
 
 import Link from "next/link";
+import { JetBrains_Mono } from "next/font/google";
 import {
   ChatCircleDots,
   Trophy,
   User,
 } from "@phosphor-icons/react/dist/ssr";
 import { UserAvatar } from "@/components/users/UserAvatar";
-import { Separator } from "@/components/ui/separator";
 import type { Contributor, TopicCount } from "@/lib/mock-questions";
 import { getMockUserByFullName } from "@/lib/mock-users";
+import { cn } from "@/lib/utils";
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
 
 type QuestionsRightPanelProps = {
   topics: TopicCount[];
@@ -30,126 +37,124 @@ export function QuestionsRightPanel({
   isInstructor = false,
 }: QuestionsRightPanelProps) {
   return (
-    <div className="space-y-6 text-foreground">
-      {/* Learning Snapshot or Teaching Impact — 2x2 borderless grid */}
-      <div>
-        <h3 className="text-sm font-bold text-foreground">
+    <div className="space-y-5 text-slate-800">
+      {/* Learning Snapshot or Teaching Impact — Developer card */}
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
+        <h3 className="text-sm font-bold text-[#082B63] border-b border-slate-100 pb-2.5">
           {isInstructor ? "Teaching Impact" : "Your Learning Snapshot"}
         </h3>
-        <div className="mt-3 grid grid-cols-2 gap-4 rounded-xl bg-muted/30 p-3.5">
+        <div className="mt-3.5 grid grid-cols-2 gap-3.5">
           {isInstructor ? (
             <>
-              <div>
-                <p className="text-2xl font-extrabold text-foreground">
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
+                <p className={cn("text-xl font-bold font-mono text-slate-900", jetbrainsMono.className)}>
                   {snapshot.helpfulAnswers}
                 </p>
-                <p className="text-xs text-muted-foreground">Questions Answered</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">Questions Answered</p>
               </div>
-              <div>
-                <p className="text-2xl font-extrabold text-foreground">
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
+                <p className={cn("text-xl font-bold font-mono text-slate-900", jetbrainsMono.className)}>
                   {snapshot.savedQuestions}
                 </p>
-                <p className="text-xs text-muted-foreground">Endorsements Given</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">Endorsements Given</p>
               </div>
-              <div>
-                <p className="text-2xl font-extrabold text-foreground">
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
+                <p className={cn("text-xl font-bold font-mono text-slate-900", jetbrainsMono.className)}>
                   {snapshot.questionsAsked}
                 </p>
-                <p className="text-xs text-muted-foreground">Helpful Answers</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">Helpful Answers</p>
               </div>
-              <div>
-                <p className="text-2xl font-extrabold text-primary">
+              <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-2.5">
+                <p className={cn("text-xl font-bold font-mono text-blue-600", jetbrainsMono.className)}>
                   {snapshot.reputation}
                 </p>
-                <p className="text-xs text-muted-foreground">Reputation</p>
+                <p className="text-[11px] text-blue-600/80 mt-0.5 font-medium">Reputation</p>
               </div>
             </>
           ) : (
             <>
-              <div>
-                <p className="text-2xl font-extrabold text-foreground">
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
+                <p className={cn("text-xl font-bold font-mono text-slate-900", jetbrainsMono.className)}>
                   {snapshot.questionsAsked}
                 </p>
-                <p className="text-xs text-muted-foreground">Questions Asked</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">Questions Asked</p>
               </div>
-              <div>
-                <p className="text-2xl font-extrabold text-foreground">
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
+                <p className={cn("text-xl font-bold font-mono text-slate-900", jetbrainsMono.className)}>
                   {snapshot.savedQuestions}
                 </p>
-                <p className="text-xs text-muted-foreground">Saved Questions</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">Saved Questions</p>
               </div>
-              <div>
-                <p className="text-2xl font-extrabold text-foreground">
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
+                <p className={cn("text-xl font-bold font-mono text-slate-900", jetbrainsMono.className)}>
                   {snapshot.helpfulAnswers}
                 </p>
-                <p className="text-xs text-muted-foreground">Helpful Answers</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">Helpful Answers</p>
               </div>
-              <div>
-                <p className="text-2xl font-extrabold text-primary">
+              <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-2.5">
+                <p className={cn("text-xl font-bold font-mono text-blue-600", jetbrainsMono.className)}>
                   {snapshot.reputation}
                 </p>
-                <p className="text-xs text-muted-foreground">Reputation</p>
+                <p className="text-[11px] text-blue-600/80 mt-0.5 font-medium">Reputation</p>
               </div>
             </>
           )}
         </div>
       </div>
 
-      <Separator />
-
-      {/* Popular Tags — Flat vertical list with count on right edge */}
-      <div>
-        <h3 className="text-sm font-bold text-foreground">
+      {/* Popular Tags — Card container with clean divider lines */}
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
+        <h3 className="text-sm font-bold text-[#082B63] border-b border-slate-100 pb-2.5">
           Popular Tags
         </h3>
-        <div className="mt-3 space-y-1.5">
+        <div className="divide-y divide-slate-100">
           {topics.map((topic) => (
             <div
               key={topic.name}
-              className="flex items-center justify-between py-1 text-sm text-muted-foreground transition hover:text-foreground cursor-pointer"
+              className="flex items-center justify-between py-2 text-sm text-slate-600 transition-colors hover:text-blue-600 cursor-pointer"
             >
               <div className="flex items-center gap-2">
-                <ChatCircleDots size={15} className="text-muted-foreground" />
-                <span className="font-medium text-foreground">{topic.name}</span>
+                <ChatCircleDots size={15} className="text-slate-400" />
+                <span className="font-medium text-slate-700 hover:text-blue-600">{topic.name}</span>
               </div>
-              <span className="text-xs text-muted-foreground">{topic.count}</span>
+              <span className={cn("font-mono text-xs text-slate-400", jetbrainsMono.className)}>
+                {topic.count}
+              </span>
             </div>
           ))}
         </div>
       </div>
 
-      <Separator />
-
-      {/* Top Contributors — Clean borderless list */}
-      <div>
-        <h3 className="text-sm font-bold text-foreground">
+      {/* Top Contributors — Card container with clean divider lines */}
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
+        <h3 className="text-sm font-bold text-[#082B63] border-b border-slate-100 pb-2.5">
           Top Contributors
         </h3>
-        <div className="mt-3 space-y-2.5">
+        <div className="divide-y divide-slate-100">
           {contributors.map((contributor) => {
             const contributorUser = getMockUserByFullName(contributor.name);
             const content = (
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 py-2.5">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <UserAvatar
                     name={contributor.name}
                     imageUrl={contributor.avatarUrl}
                     size="sm"
-                    className="h-8 w-8 shrink-0"
+                    className="h-8 w-8 shrink-0 ring-1 ring-slate-200"
                     fallbackClassName="text-[10px] font-bold"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-semibold text-foreground hover:text-primary">
+                    <p className="truncate text-xs font-semibold text-slate-800 hover:text-blue-600 transition-colors">
                       {contributor.name}
                     </p>
-                    <p className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <p className="inline-flex items-center gap-1 text-[11px] text-slate-400">
                       <User size={11} />
                       {contributor.role}
                     </p>
                   </div>
                 </div>
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-orange-500">
-                  <Trophy size={13} />
+                <span className={cn("inline-flex items-center gap-1 font-mono text-xs font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/60", jetbrainsMono.className)}>
+                  <Trophy size={13} className="text-amber-500" />
                   {contributor.reputation}
                 </span>
               </div>
@@ -160,7 +165,7 @@ export function QuestionsRightPanel({
                 <Link
                   key={contributor.id}
                   href={`/users/${contributorUser.username}`}
-                  className="block transition hover:opacity-90"
+                  className="block transition hover:opacity-95"
                 >
                   {content}
                 </Link>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { JetBrains_Mono } from "next/font/google";
 import {
   ArrowUp,
   BookmarkSimple,
@@ -10,11 +11,17 @@ import {
 } from "@phosphor-icons/react";
 import { CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { UserAvatar } from "@/components/users/UserAvatar";
 import type { MockQuestion } from "@/lib/mock-questions";
 import { getMockUserByFullName } from "@/lib/mock-users";
+import { cn } from "@/lib/utils";
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
 
 type QuestionCardProps = {
   question: MockQuestion;
@@ -35,20 +42,20 @@ export function QuestionCard({
   const authorHref = authorUser ? `/users/${authorUser.username}` : null;
 
   return (
-    <Card className="group flex flex-col gap-3 rounded-none border-x-0 border-t-0 border-b border-border bg-transparent p-4 shadow-none transition-colors hover:bg-muted/25">
+    <Card className="group flex flex-col gap-3.5 border border-slate-200/80 bg-white hover:border-blue-300 transition-colors duration-150 rounded-xl p-5 mb-4 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
       {/* Top Row: Avatar, Name, Role, Timestamp & Save button */}
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2 text-xs text-slate-500">
           {authorHref ? (
             <Link href={authorHref} className="flex items-center gap-2 hover:opacity-90">
               <UserAvatar
                 name={question.authorName}
                 imageUrl={question.authorAvatarUrl}
                 size="sm"
-                className="h-6 w-6"
+                className="h-6 w-6 ring-1 ring-slate-200"
                 fallbackClassName="text-[10px] font-bold"
               />
-              <span className="font-semibold text-foreground hover:text-primary">
+              <span className="font-semibold text-slate-800 hover:text-blue-600 transition-colors">
                 {question.authorName}
               </span>
             </Link>
@@ -58,23 +65,25 @@ export function QuestionCard({
                 name={question.authorName}
                 imageUrl={question.authorAvatarUrl}
                 size="sm"
-                className="h-6 w-6"
+                className="h-6 w-6 ring-1 ring-slate-200"
                 fallbackClassName="text-[10px] font-bold"
               />
-              <span className="font-semibold text-foreground">
+              <span className="font-semibold text-slate-800">
                 {question.authorName}
               </span>
             </div>
           )}
 
-          <span>•</span>
-          <span>{question.createdAt}</span>
+          <span className="text-slate-300">•</span>
+          <span className={cn("font-mono text-xs text-slate-500", jetbrainsMono.className)}>
+            {question.createdAt}
+          </span>
 
           {question.status === "Instructor Verified" || question.status === "Accepted Answer" ? (
             <>
-              <span>•</span>
-              <span className="inline-flex items-center gap-1 font-medium text-primary">
-                <SealCheck size={13} weight="fill" />
+              <span className="text-slate-300">•</span>
+              <span className={cn("inline-flex items-center gap-1 font-mono text-xs font-medium text-blue-600", jetbrainsMono.className)}>
+                <SealCheck size={14} weight="fill" />
                 Verified
               </span>
             </>
@@ -86,7 +95,7 @@ export function QuestionCard({
           variant="ghost"
           size="icon"
           onClick={() => onToggleSaved(question.id)}
-          className="h-7 w-7 text-muted-foreground hover:text-foreground"
+          className="h-7 w-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
           aria-label={question.isSaved ? "Remove bookmark" : "Save question"}
         >
           <BookmarkSimple
@@ -100,41 +109,43 @@ export function QuestionCard({
       {/* Middle: Title & Excerpt */}
       <div>
         <Link href={`/questions/${question.id}`}>
-          <h3 className="text-base font-bold text-foreground leading-snug cursor-pointer transition hover:text-primary sm:text-lg">
+          <h3 className="text-base font-bold text-[#082B63] leading-snug cursor-pointer transition-colors hover:text-blue-600 sm:text-lg">
             {question.title}
           </h3>
         </Link>
-        <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+        <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-slate-600">
           {question.excerpt}
         </p>
       </div>
 
-      {/* Tags: 2-3 small flat badges */}
-      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+      {/* Tags: Inline code badges */}
+      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
         {question.tags.slice(0, 3).map((tag) => (
-          <Badge
+          <span
             key={tag}
-            variant="secondary"
-            className="h-5 px-2 text-[11px] font-normal bg-muted/50 text-muted-foreground hover:bg-muted"
+            className={cn(
+              "font-mono text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md border border-slate-200/60 transition-colors hover:bg-slate-200/70",
+              jetbrainsMono.className,
+            )}
           >
             {tag}
-          </Badge>
+          </span>
         ))}
       </div>
 
-      {/* Bottom Action Bar: Ghost stats row & Instructor Quick Actions */}
-      <div className="flex items-center justify-between pt-1">
-        <div className="flex items-center gap-4 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1 hover:text-foreground">
-            <ArrowUp size={15} />
+      {/* Bottom Action Bar: Monospace stats row & Instructor Quick Actions */}
+      <div className="flex items-center justify-between pt-1 border-t border-slate-100/80">
+        <div className={cn("flex items-center gap-4 font-mono text-xs text-slate-500", jetbrainsMono.className)}>
+          <span className="inline-flex items-center gap-1 hover:text-slate-800 transition-colors">
+            <ArrowUp size={14} />
             {question.upvotesCount}
           </span>
-          <span className="inline-flex items-center gap-1 hover:text-foreground">
-            <ChatCircleDots size={15} />
+          <span className="inline-flex items-center gap-1 hover:text-slate-800 transition-colors">
+            <ChatCircleDots size={14} />
             {question.answersCount}
           </span>
           <span className="inline-flex items-center gap-1">
-            <Eye size={15} />
+            <Eye size={14} />
             {question.viewsCount}
           </span>
         </div>
@@ -145,7 +156,7 @@ export function QuestionCard({
             variant="ghost"
             size="sm"
             onClick={() => onVerify?.(question.id)}
-            className="text-primary hover:text-primary bg-primary/10 hover:bg-primary/15 border border-primary/20 h-7 px-2.5 text-xs font-medium"
+            className="text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100/70 border border-blue-200/60 h-7 px-2.5 text-xs font-mono font-medium rounded-lg"
           >
             <CheckCircle2
               className="mr-1 h-3.5 w-3.5"

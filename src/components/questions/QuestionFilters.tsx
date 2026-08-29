@@ -1,9 +1,15 @@
 "use client";
 
+import { JetBrains_Mono } from "next/font/google";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/providers/TranslationProvider";
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
 
 type QuestionFiltersProps = {
   activeTab: string;
@@ -32,39 +38,57 @@ export function QuestionFilters({
   const { dict } = useTranslation();
 
   return (
-    <div className="sticky top-0 z-20 flex flex-col gap-3 bg-background/95 py-2 backdrop-blur border-b border-border sm:flex-row sm:items-center sm:justify-between">
-      {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={onTabChange} className="w-auto">
-        <TabsList className="h-8 bg-muted/60 p-0.5 rounded-lg flex items-center">
-          {standardTabs.map((tab) => (
-            <TabsTrigger
+    <div className="sticky top-0 z-20 flex flex-col gap-3 bg-[#F8FAFC]/95 py-2.5 backdrop-blur border-b border-slate-200 sm:flex-row sm:items-center sm:justify-between">
+      {/* Terminal-Style Sub-Filter Tabs with Active Blue Underlines */}
+      <nav className="flex items-center space-x-1 overflow-x-auto scrollbar-hide">
+        {standardTabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
               key={tab.id}
-              value={tab.id}
-              className="h-7 px-3 text-xs font-medium data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs"
+              type="button"
+              onClick={() => onTabChange(tab.id)}
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer whitespace-nowrap border-b-2 rounded-t-lg",
+                isActive
+                  ? "border-blue-600 text-blue-600 font-bold bg-blue-50/50"
+                  : "border-transparent text-slate-500 hover:text-slate-900 hover:bg-slate-100/60",
+                jetbrainsMono.className,
+              )}
             >
-              {dict.feed[tab.key as keyof typeof dict.feed] || tab.id}
-            </TabsTrigger>
-          ))}
-          {isInstructor && (
-            <TabsTrigger
-              value="Needs Attention"
-              className="h-7 px-3 text-xs font-medium data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs flex items-center gap-1.5"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
-              <span>{dict.feed.needs_attention}</span>
-            </TabsTrigger>
-          )}
-        </TabsList>
-      </Tabs>
+              <span>{dict.feed[tab.key as keyof typeof dict.feed] || tab.id}</span>
+            </button>
+          );
+        })}
+        {isInstructor && (
+          <button
+            type="button"
+            onClick={() => onTabChange("Needs Attention")}
+            className={cn(
+              "flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-medium transition-all duration-150 active:scale-[0.98] cursor-pointer whitespace-nowrap border-b-2 rounded-t-lg",
+              activeTab === "Needs Attention"
+                ? "border-blue-600 text-blue-600 font-bold bg-blue-50/50"
+                : "border-transparent text-slate-500 hover:text-slate-900 hover:bg-slate-100/60",
+              jetbrainsMono.className,
+            )}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
+            <span>{dict.feed.needs_attention}</span>
+          </button>
+        )}
+      </nav>
 
-      {/* Horizontal scrolling Badges */}
+      {/* Horizontal scrolling Topic Badges */}
       <div className="scrollbar-hide flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
         <Badge
           variant={activeTopic === null ? "default" : "secondary"}
           onClick={() => onTopicChange(null)}
           className={cn(
-            "cursor-pointer text-xs font-medium transition-all duration-150 ease-in-out active:scale-[0.96] hover:opacity-90",
-            activeTopic !== null && "bg-muted/50 text-muted-foreground hover:bg-muted"
+            "cursor-pointer font-mono text-xs transition-all duration-150 ease-in-out active:scale-[0.96] rounded-md px-2.5 py-0.5",
+            activeTopic === null
+              ? "bg-blue-600 text-white hover:bg-blue-700 shadow-2xs"
+              : "bg-slate-100 text-slate-600 border border-slate-200/80 hover:bg-slate-200/70",
+            jetbrainsMono.className,
           )}
         >
           {dict.feed.all_topics}
@@ -77,8 +101,11 @@ export function QuestionFilters({
               variant={isActive ? "default" : "secondary"}
               onClick={() => onTopicChange(topic)}
               className={cn(
-                "cursor-pointer text-xs font-medium transition-all duration-150 ease-in-out active:scale-[0.96] hover:opacity-90",
-                !isActive && "bg-muted/50 text-muted-foreground hover:bg-muted"
+                "cursor-pointer font-mono text-xs transition-all duration-150 ease-in-out active:scale-[0.96] rounded-md px-2.5 py-0.5",
+                isActive
+                  ? "bg-blue-600 text-white hover:bg-blue-700 shadow-2xs"
+                  : "bg-slate-100 text-slate-600 border border-slate-200/80 hover:bg-slate-200/70",
+                jetbrainsMono.className,
               )}
             >
               {topic}
