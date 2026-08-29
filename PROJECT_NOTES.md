@@ -8,13 +8,58 @@ Maintain a stable mock-data frontend demo and keep documentation accurate for fu
 
 ## Recently Completed
 
-- Minimalist Split-Card KPI Layout & User Management ([`admin/users/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(protected)/(admin)/admin/users/page.tsx)):
-  - **Minimalist Split-Card KPI Deck**: Replaced wrapper cards with a 4-column responsive grid (`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6`) of individual split cards (`relative bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm`).
-  - **2px Top Accent Lines**:
-    - `Total Members`: `before:bg-blue-500` + `Users` icon + count (`6`) + `+12% monthly` pill.
-    - `Active Students`: `before:bg-indigo-500` + `GraduationCap` icon + count (`3`) + `50% ratio` pill.
-    - `Verified Mentors`: `before:bg-orange-500` + `ShieldCheck` icon + count (`2`) + `100% verified` pill.
-    - `Live Sessions`: `before:bg-emerald-500` + `Activity` icon + count (`5`) + live pulsing green dot `99.9% uptime` pill.
+- Fixed `Toaster` `setState-in-render` Console Error ([`QuestionDetailView.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/questions/QuestionDetailView.tsx)):
+  - Removed side-effect calls (`sileo.success()` / secondary `setState` calls) from inside `useState` functional updater callbacks in `handleToggleQuestionUpvote`, `handleToggleVerifyAnswer`, and `handleToggleBookmark`.
+  - Side effects now execute cleanly in event handler scope, eliminating the React `Cannot update a component (Toaster) while rendering a different component` console warning.
+
+- Question Details Landing Page Design System Alignment ([`QuestionDetailView.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/questions/QuestionDetailView.tsx), [`globals.css`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/globals.css)):
+  - **Landing Page Frosted Cards**: Restyled primary question card and all answer cards with `bg-white/90 backdrop-blur-xl border border-slate-200/80 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)]`.
+  - **Upvote Button Tokens**: Upgraded upvote buttons on question and answer cards to `bg-slate-50 hover:bg-orange-50 text-slate-700 hover:text-orange-600 border border-slate-200 hover:border-orange-200 rounded-xl px-3 py-1.5 font-mono text-xs font-semibold` (active: `bg-orange-50 text-orange-600 border-orange-300 font-bold`).
+  - **Deep Navy `#0B192C` Terminal Blocks**: Styled all markdown pre/code blocks with Landing Page Deep Navy (`bg-[#0B192C] border border-[#1E3E62]/45 rounded-xl p-4 text-slate-100 font-mono text-xs shadow-inner`).
+  - **Landing Page Tab Switcher & Gradient Action**:
+    - Write / Preview tab switcher: `bg-slate-100/80 p-1 rounded-xl border border-slate-200/60` with active `bg-white text-[#0B192C] shadow-xs`.
+    - Submit button: `bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm hover:shadow transition-all`.
+
+- Question Details Page UX/UI Redesign ([`QuestionDetailView.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/questions/QuestionDetailView.tsx)):
+  - **Task 1: Primary Question Card**: Top white card container (`bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-xs mb-6`) with title, author avatar, role badge, timestamp, full Markdown body, topic tags, upvote toggle (`↑ N votes`), bookmark toggle, share button, and owner/admin `Edit` / `Delete` actions.
+  - **Task 2: Answers Header & Sorting**: Section header displaying `Answers (N)` with interactive sort switcher (`Top Voted`, `Newest`, `Oldest`).
+  - **Task 3: Distinct Verified vs Accepted Badges**:
+    - **Instructor Verified Answer**: Highlighted blue container (`bg-blue-50/20 border-2 border-blue-500/40 rounded-2xl p-6`) with top badge `Verified Instructor Answer` (`bg-blue-600 text-white font-mono text-xs font-semibold px-3 py-1 rounded-full inline-flex items-center gap-1.5`).
+    - **Student Accepted Answer**: Highlighted emerald container (`bg-emerald-50/20 border-2 border-emerald-500/40 rounded-2xl p-6`) with top badge `Accepted Solution` (`bg-emerald-600 text-white font-mono text-xs font-semibold px-3 py-1 rounded-full inline-flex items-center gap-1.5`).
+    - **Action Bar**: Upvote tally button (`↑ N votes`), Question Author `Mark as Accepted` / `Unmark accepted`, Instructor `Verify Answer` / `Unverify` toggle, and Answer Author/Admin `Edit` and `Delete`.
+  - **Task 4: Terminal Code Block Styling**: Dark monospace code blocks inside Markdown answers (`bg-slate-900 text-slate-100 font-mono text-xs p-4 rounded-xl border border-white/10`).
+  - **Task 5: "Write an Answer" Composer**: Clean bottom card with `MARKDOWN SUPPORTED` pill tag, interactive Write / Preview tab switcher, and brand orange submit button (`bg-orange-500 hover:bg-orange-600 text-white font-medium px-5 py-2.5 rounded-xl`).
+
+- Leaderboard Page Redesign & Scoring Logic Integration ([`LeaderboardPage.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/leaderboard/LeaderboardPage.tsx)):
+  - **Task 1: Top 3 Podium Frosted Cards**: 3-column podium for Rank #1 (Gold/Amber `#1 Top Contributor`), Rank #2 (Silver/Slate `#2 Rising Star`), and Rank #3 (Bronze/Orange `#3 Master Guide`) featuring `bg-white/90 backdrop-blur-xl border border-white/80 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)]`, top-right blueprint dot matrix clusters, 56px avatars with rank rings, bold JetBrains Mono reputation score (`text-3xl font-extrabold`), and inline point breakdown tags (`N verified (+15)`, `N accepted (+10)`, `N answers (+5)`).
+  - **Task 2: IDE Frame Container (`~/cortex/community/leaderboard.tsx`)**: Mac window traffic dots (`● ● ●`), live telemetry status (`rankings // updated live`), search bar, active orange role filter pills (`All Roles`, `Students`, `Instructors`), active orange timeframe tabs (`All Time`, `This Month`, `This Week`), and 5-column table (Rank, Developer/Member with tech stack preview tags, Verified Answers, Accepted Solutions, Total Reputation + `+pts this week` green micro-indicator) with full client-side pagination.
+  - **Task 3: "How Points Work" Modal**: Clean dialog triggered next to the leaderboard header showcasing the scoring rule matrix (`+15 pts` Instructor Verified Answer, `+10 pts` Author Accepted Answer, `+5 pts` Helpful Answer Upvote, `+2 pts` Good Question Upvote, `+20 pts` Hackathon & Event Participation).
+
+- Questions Feed & Brand Token Design Polish ([`QuestionCard.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/questions/QuestionCard.tsx), [`QuestionFilters.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/questions/QuestionFilters.tsx)):
+
+- Unified Admin Command Center ([`admin/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(protected)/(admin)/admin/page.tsx), [`navigation.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/config/navigation.ts)):
+  - **Consolidated `/admin` and `/admin/users`** into a single Admin Command Center at `/admin`.
+  - **Frosted KPI Cards**: 4 dashboard metrics (Total Users, Active Events, Total Questions, Active Conversations) with `bg-white/90 backdrop-blur-xl border border-white/80 rounded-2xl` + dot-matrix accents + embossed icon pills.
+  - **Tabbed IDE Workspace**: Mac-style title bar (`~/cortex/admin/workspace.tsx`) with two flat sub-tabs (`users.json` / `activity.log`) separated by `border-b-2 border-orange-500` active indicator.
+  - **`users.json` tab**: Full user management table ported from `/admin/users` (search, role filter pills, status indicators, row action menus, pagination, Change Role / Suspend / Delete dialogs).
+  - **`activity.log` tab**: Recent Platform Activity stream restyled with monospace headers and IDE-consistent table layout.
+  - **Sidebar Cleanup**: Removed "User Management" (`/admin/users`) link and unused `UserGear` import from `adminNavigation` in `navigation.ts`. The `/admin/users` route file is preserved for direct URL access.
+
+- Streamlined Notification Dropdown ([`NotificationsDropdown.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/layout/NotificationsDropdown.tsx)):
+  - **Compact Header**: Monospace `NOTIFICATIONS (N)` tag with inline unread count + subtle "Mark all as read" link. Removed bulky title/description text.
+  - **Flat List Rows**: Replaced heavy rounded inner cards with clean `divide-y divide-slate-100` rows (`p-3 hover:bg-slate-50/80 flex items-start gap-3`). Smaller 8×8 avatars/icons, `line-clamp-1` titles with blue unread dot, `text-[11px]` message previews, monospace `text-[10px]` timestamps.
+  - **Frosted Container**: `bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-xl overflow-hidden p-0` with `max-h-80 overflow-y-auto`.
+  - **Compact Footer**: `bg-slate-50/60 border-t border-slate-100 py-2.5` with monospace "View all" and "Messages" links.
+  - Removed `ScrollArea` dependency (replaced with native overflow scroll), removed `DropdownMenuSeparator` import.
+
+- Brand-Aesthetic Frosted KPI Cards & User Management ([`admin/users/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(protected)/(admin)/admin/users/page.tsx)):
+  - **Frosted Glass Cards**: 4 premium floating cards (`bg-white/90 backdrop-blur-xl border border-white/80 rounded-2xl p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_12px_36px_rgb(0,0,0,0.07)] hover:-translate-y-0.5 transition-all duration-300`).
+  - **Floating Dot Matrix Accents**: Subtle radial dot cluster in top-right corner (`bg-[radial-gradient(#cbd5e1_1.5px,transparent_1.5px)] [background-size:6px_6px] opacity-40`).
+  - **Embossed White Icon Pills**: Each icon in a soft white pill with inner depth (`bg-white border border-slate-100 shadow-[0_2px_8px_rgba(0,0,0,0.06)] rounded-xl`):
+    - `Total Members`: `Users` in Cortex Blue (`text-blue-600`) + `+12% monthly` rounded-full pill.
+    - `Active Students`: `GraduationCap` in Indigo (`text-indigo-600`) + `50% total ratio` pill.
+    - `Verified Mentors`: `ShieldCheck` in Cortex Orange (`text-orange-500`) + `100% verified` pill.
+    - `System Status`: `Activity` in Emerald (`text-emerald-500`) + pulsing dot with `99.9% live` pill.
   - **Functional Row Action Dropdown (`...`)**: Built Radix/Shadcn `DropdownMenu` on each user row containing **"View Profile"** (`/users/[username]`), **"Change Role"**, **"Suspend Account" / "Reactivate Account"** with confirmation dialogs, and **"Delete User"**.
   - **Active Filter Styling & Pagination**: Styled role filters with brand orange accent (`bg-orange-500`) and added table footer with record count and pagination.
 

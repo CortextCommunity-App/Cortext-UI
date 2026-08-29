@@ -1,93 +1,61 @@
-import { signIn } from "next-auth/react";
-import apiClient from "@/lib/axios";
-import { findMockUserByEmail } from "@/lib/mock-users";
-import { getRoleRedirectPath } from "@/lib/role-redirect";
-import type { LoginInput } from "@/lib/validations/auth";
-
-export interface LoginRequest {
-  email: string;
-  password: string;
-}
-
-export interface BackendUserDto {
-  id: string;
-  email: string;
-  fullName: string;
-  username: string;
-  role: "student" | "instructor" | "admin";
-  avatarUrl?: string;
-}
-
-export interface LoginResponse {
-  accessToken: string;
-  tokenType?: string;
-  expiresIn?: number;
-  user: BackendUserDto;
-}
+import apiClient, { unwrapApi } from '@/lib/api-client';
+import {
+  ApiResponse,
+  AuthResponse,
+  ChangePasswordRequest,
+  ForgotPasswordRequest,
+  LoginRequest,
+  RegisterRequest,
+  RegisterResponse,
+  ResetPasswordRequest,
+  UserSummary,
+  VerifyOtpRequest,
+} from '@/types/api.types';
 
 export const authService = {
-  /**
-   * Performs Spring Boot REST API login call
-   * POST /auth/login
-   */
-  async login(credentials: LoginRequest): Promise<LoginResponse> {
-    const response = await apiClient.post<LoginResponse>(
-      "/auth/login",
-      credentials,
-    );
-    return response.data;
+  async register(data: RegisterRequest): Promise<RegisterResponse> {
+    return unwrapApi(apiClient.post<ApiResponse<RegisterResponse>>('/auth/register', data));
   },
 
-  /**
-   * Performs Spring Boot REST API registration call
-   * POST /auth/register
-   */
-  async register<T = unknown>(data: unknown): Promise<T> {
-    const response = await apiClient.post<T>("/auth/register", data);
-    return response.data;
+  async verifyOtp(data: VerifyOtpRequest): Promise<{ userId: string; email: string; status: string }> {
+    return unwrapApi(apiClient.post<ApiResponse<{ userId: string; email: string; status: string }>>('/auth/verify-otp', data));
   },
 
-  /**
-   * Fetches the currently authenticated profile
-   * GET /auth/me
-   */
-  async getMe(): Promise<BackendUserDto> {
-    const response = await apiClient.get<BackendUserDto>("/auth/me");
-    return response.data;
+  async resendOtp(email: string): Promise<{ email: string; resendIntervalMinutes: number }> {
+    return unwrapApi(apiClient.post<ApiResponse<{ email: string; resendIntervalMinutes: number }>>('/auth/resend-otp', { email }));
+  },
+
+  async login(data: LoginRequest): Promise<AuthResponse> {
+    const res = await unwrapApi(apiClient.post<ApiResponse<AuthResponse>>('/auth/login', data));
+    if (typeof window !== 'undefined' && res.accessToken) {
+      localStorage.setItem('cortex_auth_token', res.accessToken);
+    }
+    return res;
+  },
+
+  async getMe(): Promise<UserSummary> {
+    return unwrapApi(apiClient.get<ApiResponse<UserSummary>>('/auth/me'));
+  },
+
+  async forgotPassword(data: ForgotPasswordRequest): Promise<{ email: string }> {
+    return unwrapApi(apiClient.post<ApiResponse<{ email: string }>>('/auth/forgot-password', data));
+  },
+
+  async resetPassword(data: ResetPasswordRequest): Promise<{ email: string }> {
+    return unwrapApi(apiClient.post<ApiResponse<{ email: string }>>('/auth/reset-password', data));
+  },
+
+  async changePassword(data: ChangePasswordRequest): Promise<void> {
+    await apiClient.put<ApiResponse<void>>('/auth/change-password', data);
+  },
+
+  logout(): void {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('cortex_auth_token');
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('token');
+    }
   },
 };
 
-/**
- * NextAuth credentials flow helper for client components
- */
-export async function loginWithCredentials(values: LoginInput) {
-  const result = await signIn("credentials", {
-    email: values.email,
-    password: values.password,
-    redirect: false,
-  });
-
-  if (result?.error) {
-    return {
-      success: false,
-      message: "Invalid email or password.",
-      redirectTo: null,
-    };
-  }
-
-  const user = findMockUserByEmail(values.email);
-
-  if (!user) {
-    return {
-      success: false,
-      message: "Unable to find user role.",
-      redirectTo: null,
-    };
-  }
-
-  return {
-    success: true,
-    message: "Login successful.",
-    redirectTo: getRoleRedirectPath(user.role),
-  };
-}
+export default authService;

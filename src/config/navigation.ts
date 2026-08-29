@@ -5,7 +5,6 @@ import {
   ChatsCircle,
   SquaresFour,
   Trophy,
-  UserGear,
 } from "@phosphor-icons/react";
 import type { UserRole } from "@/types/auth";
 
@@ -62,7 +61,6 @@ export const adminNavigation: NavigationSection[] = [
       { label: "Dashboard", href: "/admin", icon: SquaresFour },
       { label: "Questions Feed", href: "/questions", icon: ChatsCircle },
       { label: "Messages", href: "/messages", icon: ChatCircleDots },
-      { label: "User Management", href: "/admin/users", icon: UserGear },
       {
         label: "Events & Hackathons",
         href: "/events",

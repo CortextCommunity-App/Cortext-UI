@@ -54,8 +54,8 @@ Note: these routes are visible in instructor navigation but currently use `Route
 
 | Route | Access | Purpose | Status | Main files |
 | --- | --- | --- | --- | --- |
-| `/admin` | Admin only | Admin dashboard metrics and platform activity overview | Complete | `src/app/(protected)/(admin)/admin/page.tsx` |
-| `/admin/users` | Admin only | User management table with search, role filters, role badges, and in-memory management actions | Complete | `src/app/(protected)/(admin)/admin/users/page.tsx` |
+| `/admin` | Admin only | Unified Admin Command Center: frosted KPI cards, tabbed IDE workspace (`users.json` / `activity.log`), user moderation, and live activity stream | Complete | `src/app/(protected)/(admin)/admin/page.tsx` |
+| `/admin/users` | Admin only | User management table (legacy/direct route; now embedded directly inside `/admin`) | Complete | `src/app/(protected)/(admin)/admin/users/page.tsx` |
 | `/admin/analytics` | Admin only | Analytics placeholder | Planned | `src/app/(protected)/(admin)/admin/analytics/page.tsx` |
 | `/admin/feedback` | Admin only | Feedback and polls placeholder | Planned | `src/app/(protected)/(admin)/admin/feedback/page.tsx` |
 

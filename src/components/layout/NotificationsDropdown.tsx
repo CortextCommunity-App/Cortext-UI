@@ -19,10 +19,8 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { UserAvatar } from "@/components/users/UserAvatar";
 import type { MockNotification, MockNotificationType } from "@/data/mock-notifications";
 import { getMockUserById } from "@/lib/mock-users";
@@ -37,56 +35,56 @@ function getNotificationTypeMeta(type: MockNotificationType) {
   switch (type) {
     case "answer":
       return {
-        icon: <ChatCircleDots size={18} weight="fill" className="text-[#0B3F8C]" />,
-        surfaceClassName: "bg-[#EAF2FF]",
+        icon: <ChatCircleDots size={14} weight="fill" className="text-blue-600" />,
+        surfaceClassName: "bg-blue-50 text-blue-600",
         label: "Answer",
       };
     case "accepted_answer":
       return {
-        icon: <CheckCircle size={18} weight="fill" className="text-[#0B3F8C]" />,
-        surfaceClassName: "bg-[#E6F7EF]",
-        label: "Accepted answer",
+        icon: <CheckCircle size={14} weight="fill" className="text-emerald-600" />,
+        surfaceClassName: "bg-emerald-50 text-emerald-600",
+        label: "Accepted",
       };
     case "message":
       return {
-        icon: <ChatsCircle size={18} weight="fill" className="text-[#0B3F8C]" />,
-        surfaceClassName: "bg-[#EEF5FF]",
-        label: "Direct message",
+        icon: <ChatsCircle size={14} weight="fill" className="text-blue-600" />,
+        surfaceClassName: "bg-blue-50 text-blue-600",
+        label: "Message",
       };
     case "group_invite":
       return {
-        icon: <UserCirclePlus size={18} weight="fill" className="text-[#0B3F8C]" />,
-        surfaceClassName: "bg-[#EEF5FF]",
-        label: "Group invite",
+        icon: <UserCirclePlus size={14} weight="fill" className="text-indigo-600" />,
+        surfaceClassName: "bg-indigo-50 text-indigo-600",
+        label: "Invite",
       };
     case "group_message":
       return {
-        icon: <ChatsCircle size={18} weight="fill" className="text-[#0B3F8C]" />,
-        surfaceClassName: "bg-[#EEF5FF]",
-        label: "Group message",
+        icon: <ChatsCircle size={14} weight="fill" className="text-indigo-600" />,
+        surfaceClassName: "bg-indigo-50 text-indigo-600",
+        label: "Group",
       };
     case "mention":
       return {
-        icon: <BookmarkSimple size={18} weight="fill" className="text-[#F58220]" />,
-        surfaceClassName: "bg-[#FFF4E8]",
+        icon: <BookmarkSimple size={14} weight="fill" className="text-orange-500" />,
+        surfaceClassName: "bg-orange-50 text-orange-500",
         label: "Mention",
       };
     case "badge":
       return {
-        icon: <Sparkle size={18} weight="fill" className="text-[#F58220]" />,
-        surfaceClassName: "bg-[#FFF4E8]",
+        icon: <Sparkle size={14} weight="fill" className="text-amber-500" />,
+        surfaceClassName: "bg-amber-50 text-amber-500",
         label: "Badge",
       };
     case "admin":
       return {
-        icon: <Megaphone size={18} weight="fill" className="text-[#082B63]" />,
-        surfaceClassName: "bg-[#EEF5FF]",
-        label: "Community update",
+        icon: <Megaphone size={14} weight="fill" className="text-slate-600" />,
+        surfaceClassName: "bg-slate-100 text-slate-600",
+        label: "Update",
       };
     case "system":
       return {
-        icon: <ShieldCheck size={18} weight="fill" className="text-[#082B63]" />,
-        surfaceClassName: "bg-[#F1F5F9]",
+        icon: <ShieldCheck size={14} weight="fill" className="text-slate-600" />,
+        surfaceClassName: "bg-slate-100 text-slate-600",
         label: "System",
       };
   }
@@ -123,91 +121,90 @@ function NotificationRow({
   return (
     <div
       className={cn(
-        "group relative rounded-[22px] border px-3 py-3 transition",
+        "group/row relative flex items-start gap-3 p-3 transition-colors cursor-pointer",
         notification.read
-          ? "border-[#E7EEF8] bg-white hover:border-[#DCE7F5] hover:bg-[#FAFCFF]"
-          : "border-[#D3E3FA] bg-[#F8FBFF] shadow-[0_8px_18px_rgba(8,43,99,0.05)] hover:border-[#C7DCF9]",
+          ? "hover:bg-slate-50/80"
+          : "bg-blue-50/30 hover:bg-blue-50/50",
       )}
+      onClick={() => {
+        if (!notification.read) {
+          onMarkAsRead(notification.id);
+        }
+      }}
     >
-      {!notification.read ? (
-        <span className="absolute right-3 top-3 h-2.5 w-2.5 rounded-full bg-[#F58220]" />
-      ) : null}
-
-      <div className="flex items-start gap-3 pr-6">
-        {actor ? (
-          <Link
-            href={`/users/${actor.username}`}
-            onClick={(event) => event.stopPropagation()}
-            className="shrink-0 transition hover:opacity-90"
-            aria-label={`Open ${actor.fullName} profile`}
-          >
-            <UserAvatar
-              name={actor.fullName}
-              imageUrl={actor.profileImageUrl}
-              size="md"
-              className="h-10 w-10"
-              fallbackClassName="text-xs font-bold"
-            />
-          </Link>
-        ) : (
-          <div
-            className={cn(
-              "flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl",
-              typeMeta.surfaceClassName,
-            )}
-          >
-            {typeMeta.icon}
-          </div>
-        )}
-
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <p className="truncate text-sm font-semibold text-[#082B63]">{notification.title}</p>
-            <span className="shrink-0 rounded-full border border-[#E7EEF8] bg-white px-2 py-0.5 text-[10px] font-medium text-[#5A6B85]">
-              {typeMeta.label}
-            </span>
-          </div>
-          <p className="mt-1 line-clamp-2 text-xs leading-6 text-[#1F2937]/66">
-            {notification.description}
-          </p>
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            <span className="text-[11px] font-medium text-[#1F2937]/48">
-              {formatRelativeTime(notification.createdAtTimestamp)}
-            </span>
-            {!notification.read ? (
-              <button
-                type="button"
-                onClick={() => onMarkAsRead(notification.id)}
-                className="text-[11px] font-semibold text-[#0B3F8C] transition hover:text-[#082B63]"
-              >
-                Mark as read
-              </button>
-            ) : null}
-            {notification.targetUrl ? (
-              <Link
-                href={notification.targetUrl}
-                onClick={() => {
-                  if (!notification.read) {
-                    onMarkAsRead(notification.id);
-                  }
-                }}
-                className="text-[11px] font-semibold text-[#0B3F8C] transition hover:text-[#082B63]"
-              >
-                Open
-              </Link>
-            ) : null}
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => onRemove(notification.id)}
-          className="absolute bottom-3 right-3 rounded-full p-1 text-[#1F2937]/34 transition hover:bg-[#E9EEF5] hover:text-[#082B63]"
-          aria-label={`Dismiss ${notification.title}`}
+      {/* Icon / Avatar */}
+      {actor ? (
+        <Link
+          href={`/users/${actor.username}`}
+          onClick={(event) => event.stopPropagation()}
+          className="shrink-0 transition hover:opacity-90 mt-0.5"
+          aria-label={`Open ${actor.fullName} profile`}
         >
-          <X size={13} />
-        </button>
+          <UserAvatar
+            name={actor.fullName}
+            imageUrl={actor.profileImageUrl}
+            size="md"
+            className="h-8 w-8"
+            fallbackClassName="text-[10px] font-bold"
+          />
+        </Link>
+      ) : (
+        <div
+          className={cn(
+            "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg mt-0.5",
+            typeMeta.surfaceClassName,
+          )}
+        >
+          {typeMeta.icon}
+        </div>
+      )}
+
+      {/* Content */}
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          {!notification.read && (
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" />
+          )}
+          <p className="truncate text-xs font-semibold text-slate-800 line-clamp-1">
+            {notification.title}
+          </p>
+        </div>
+        <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5 leading-relaxed">
+          {notification.description}
+        </p>
+        <div className="mt-1 flex items-center gap-2">
+          <span className="font-mono text-[10px] text-slate-400">
+            {formatRelativeTime(notification.createdAtTimestamp)}
+          </span>
+          {notification.targetUrl && (
+            <Link
+              href={notification.targetUrl}
+              onClick={(event) => {
+                event.stopPropagation();
+                if (!notification.read) {
+                  onMarkAsRead(notification.id);
+                }
+              }}
+              className="text-[10px] font-semibold text-blue-600 transition hover:text-blue-700"
+            >
+              View →
+            </Link>
+          )}
+        </div>
       </div>
+
+      {/* Dismiss */}
+      <button
+        type="button"
+        onClick={(event) => {
+          event.stopPropagation();
+          onRemove(notification.id);
+        }}
+        className="shrink-0 rounded-md p-1 text-slate-300 opacity-0 transition-all hover:bg-slate-100 hover:text-slate-500 group-hover/row:opacity-100"
+        aria-label={`Dismiss ${notification.title}`}
+      >
+        <X size={12} />
+      </button>
     </div>
   );
 }
@@ -260,83 +257,67 @@ export function NotificationsDropdown({ userId }: NotificationsDropdownProps) {
       <DropdownMenuContent
         align="end"
         sideOffset={8}
-        className="w-[calc(100vw-1rem)] max-w-[22rem] rounded-[24px] border-[#E2EBF7] bg-white p-0 shadow-[0_22px_52px_rgba(8,43,99,0.14)] sm:max-w-[26rem] sm:w-[26rem]"
+        className="w-[calc(100vw-1rem)] sm:w-96 max-w-[24rem] bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-xl overflow-hidden p-0"
       >
-        <div className="border-b border-[#E9EEF5] px-4 py-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#D7E6FB] bg-[#EAF2FF] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]">
-                <BellRinging size={12} weight="fill" />
-                Notifications
-              </div>
-              <p className="mt-3 text-base font-semibold text-[#082B63]">
-                Activity updates
-              </p>
-              <p className="mt-1 text-xs leading-6 text-[#1F2937]/58">
-                Questions, answers, messages, badges, and community updates.
-              </p>
-            </div>
-
-            {hasHydrated && unreadCount > 0 ? (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => markAllAsRead(userId)}
-                className="h-9 rounded-2xl px-3 text-xs font-semibold text-[#0B3F8C] hover:bg-[#EAF2FF]"
-              >
-                Mark all read
-              </Button>
-            ) : null}
-          </div>
-        </div>
-
-        {hasHydrated && unreadCount > 0 ? (
-          <div className="border-b border-[#F0F4FA] px-4 py-2 text-xs font-medium text-[#1F2937]/52">
-            {unreadCount} unread update{unreadCount === 1 ? "" : "s"}
-          </div>
-        ) : null}
-
-        <ScrollArea className="max-h-[26rem]">
-          <div className="space-y-3 p-4">
-            {visibleNotifications.length > 0 ? (
-              visibleNotifications.map((notification) => (
-                <NotificationRow
-                  key={notification.id}
-                  notification={notification}
-                  onMarkAsRead={(notificationId) => markAsRead(notificationId, userId)}
-                  onRemove={(notificationId) => removeNotification(notificationId, userId)}
-                />
-              ))
-            ) : (
-              <div className="rounded-[22px] border border-dashed border-[#D7E4F5] bg-[#FBFDFF] px-5 py-10 text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EAF2FF] text-[#0B3F8C]">
-                  <Bell size={22} weight="fill" />
-                </div>
-                <p className="mt-4 text-sm font-semibold text-[#082B63]">
-                  No notifications yet
-                </p>
-                <p className="mt-2 text-xs leading-6 text-[#1F2937]/56">
-                  Your question updates and message alerts will appear here.
-                </p>
-              </div>
+        {/* Compact Header */}
+        <div className="flex items-center justify-between border-b border-slate-100 px-4 pt-3 pb-2.5">
+          <div className="flex items-center gap-1.5 font-mono text-xs font-semibold text-slate-700 tracking-wider">
+            <BellRinging size={13} weight="fill" />
+            <span>NOTIFICATIONS</span>
+            {hasHydrated && unreadCount > 0 && (
+              <span className="text-slate-400">({unreadCount})</span>
             )}
           </div>
-        </ScrollArea>
+          {hasHydrated && unreadCount > 0 && (
+            <button
+              type="button"
+              onClick={() => markAllAsRead(userId)}
+              className="font-mono text-[11px] text-blue-600 hover:text-blue-700 font-medium transition-colors"
+            >
+              Mark all as read
+            </button>
+          )}
+        </div>
 
-        <DropdownMenuSeparator className="bg-[#EEF2F7]" />
+        {/* Notification List */}
+        <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+          {visibleNotifications.length > 0 ? (
+            visibleNotifications.map((notification) => (
+              <NotificationRow
+                key={notification.id}
+                notification={notification}
+                onMarkAsRead={(notificationId) => markAsRead(notificationId, userId)}
+                onRemove={(notificationId) => removeNotification(notificationId, userId)}
+              />
+            ))
+          ) : (
+            <div className="px-4 py-10 text-center">
+              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-slate-50 text-slate-400">
+                <Bell size={18} weight="fill" />
+              </div>
+              <p className="mt-3 text-xs font-semibold text-slate-600">
+                No notifications yet
+              </p>
+              <p className="mt-1 text-[11px] text-slate-400 leading-relaxed">
+                Updates will appear here.
+              </p>
+            </div>
+          )}
+        </div>
 
-        <div className="flex items-center justify-between px-4 py-3">
+        {/* Compact Footer */}
+        <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-4 py-2.5">
           <Link
-            href="/questions"
-            className="text-xs font-semibold text-[#0B3F8C] transition hover:text-[#082B63]"
+            href="/notifications"
+            className="font-mono text-[11px] text-slate-500 transition hover:text-slate-700"
           >
-            Review questions
+            View all
           </Link>
           <Link
             href="/messages"
-            className="text-xs font-semibold text-[#0B3F8C] transition hover:text-[#082B63]"
+            className="font-mono text-[11px] text-slate-500 transition hover:text-slate-700"
           >
-            Open messages
+            Messages
           </Link>
         </div>
       </DropdownMenuContent>

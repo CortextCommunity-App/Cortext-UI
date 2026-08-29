@@ -86,7 +86,7 @@ export function QuestionFilters({
           className={cn(
             "cursor-pointer font-mono text-xs transition-all duration-150 ease-in-out active:scale-[0.96] rounded-md px-2.5 py-0.5",
             activeTopic === null
-              ? "bg-blue-600 text-white hover:bg-blue-700 shadow-2xs"
+              ? "bg-orange-500 text-white hover:bg-orange-600 shadow-2xs border-orange-500 font-medium"
               : "bg-slate-100 text-slate-600 border border-slate-200/80 hover:bg-slate-200/70",
             jetbrainsMono.className,
           )}
@@ -103,7 +103,7 @@ export function QuestionFilters({
               className={cn(
                 "cursor-pointer font-mono text-xs transition-all duration-150 ease-in-out active:scale-[0.96] rounded-md px-2.5 py-0.5",
                 isActive
-                  ? "bg-blue-600 text-white hover:bg-blue-700 shadow-2xs"
+                  ? "bg-orange-500 text-white hover:bg-orange-600 shadow-2xs border-orange-500 font-medium"
                   : "bg-slate-100 text-slate-600 border border-slate-200/80 hover:bg-slate-200/70",
                 jetbrainsMono.className,
               )}

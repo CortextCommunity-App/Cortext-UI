@@ -119,12 +119,12 @@ export function QuestionCard({
               {question.createdAt}
             </span>
 
-            {question.status === "Instructor Verified" || question.status === "Accepted Answer" ? (
+            {(question.status === "Instructor Verified" || question.status === "Accepted Answer" || isVerified) ? (
               <>
                 <span className="text-slate-300">•</span>
-                <span className={cn("inline-flex items-center gap-1 font-mono text-xs font-medium text-blue-600", jetbrainsMono.className)}>
-                  <SealCheck size={14} weight="fill" />
-                  Verified
+                <span className="inline-flex items-center gap-1 rounded-full border border-blue-200/60 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                  <SealCheck size={13} weight="fill" className="text-blue-600" />
+                  <span>Verified</span>
                 </span>
               </>
             ) : null}

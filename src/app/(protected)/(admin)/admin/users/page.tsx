@@ -298,78 +298,109 @@ export default function AdminUsersPage() {
 
   return (
     <div className="relative w-full max-w-none space-y-6">
-      {/* Ultra-Minimal Telemetry Strip */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-6">
+      {/* Brand-Aesthetic Frosted KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
         {/* Card 1: Total Members */}
-        <div className="rounded-xl border border-slate-200/70 bg-white p-4 shadow-none transition-colors hover:border-slate-300">
-          <div className="flex items-center justify-between">
-            <span className={cn("font-mono text-[11px] font-medium uppercase tracking-wider text-slate-400", jetbrainsMono.className)}>
-              Total Members
-            </span>
-            <Users className="h-4 w-4 text-slate-400" />
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className={cn("font-mono text-2xl font-bold text-slate-900", jetbrainsMono.className)}>
+        <div className="relative overflow-hidden bg-white/90 backdrop-blur-xl border border-white/80 rounded-2xl p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_12px_36px_rgb(0,0,0,0.07)] hover:-translate-y-0.5 transition-all duration-300">
+          {/* Floating Dot Matrix Accent */}
+          <div className="pointer-events-none absolute top-2 right-2 h-12 w-12 bg-[radial-gradient(#cbd5e1_1.5px,transparent_1.5px)] [background-size:6px_6px] opacity-40" />
+
+          <div className="relative z-10">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-xs text-slate-500 tracking-wide uppercase">
+                Total Members
+              </span>
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-100 bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)]">
+                <Users className="h-[18px] w-[18px] text-blue-600" />
+              </div>
+            </div>
+            <div className={cn("text-3xl font-extrabold text-slate-900 mt-2", jetbrainsMono.className)}>
               {stats.total}
-            </span>
-            <span className={cn("font-mono text-xs text-slate-400", jetbrainsMono.className)}>
-              +12% this mo
-            </span>
+            </div>
+            <div className="mt-2.5">
+              <span className="inline-flex items-center rounded-full border border-blue-100/60 bg-blue-50/80 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                +12% monthly
+              </span>
+            </div>
           </div>
         </div>
 
         {/* Card 2: Active Students */}
-        <div className="rounded-xl border border-slate-200/70 bg-white p-4 shadow-none transition-colors hover:border-slate-300">
-          <div className="flex items-center justify-between">
-            <span className={cn("font-mono text-[11px] font-medium uppercase tracking-wider text-slate-400", jetbrainsMono.className)}>
-              Active Students
-            </span>
-            <GraduationCap className="h-4 w-4 text-slate-400" />
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className={cn("font-mono text-2xl font-bold text-slate-900", jetbrainsMono.className)}>
+        <div className="relative overflow-hidden bg-white/90 backdrop-blur-xl border border-white/80 rounded-2xl p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_12px_36px_rgb(0,0,0,0.07)] hover:-translate-y-0.5 transition-all duration-300">
+          {/* Floating Dot Matrix Accent */}
+          <div className="pointer-events-none absolute top-2 right-2 h-12 w-12 bg-[radial-gradient(#cbd5e1_1.5px,transparent_1.5px)] [background-size:6px_6px] opacity-40" />
+
+          <div className="relative z-10">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-xs text-slate-500 tracking-wide uppercase">
+                Active Students
+              </span>
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-100 bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)]">
+                <GraduationCap className="h-[18px] w-[18px] text-indigo-600" />
+              </div>
+            </div>
+            <div className={cn("text-3xl font-extrabold text-slate-900 mt-2", jetbrainsMono.className)}>
               {stats.students}
-            </span>
-            <span className={cn("font-mono text-xs text-slate-400", jetbrainsMono.className)}>
-              50% total
-            </span>
+            </div>
+            <div className="mt-2.5">
+              <span className="inline-flex items-center rounded-full border border-indigo-100/60 bg-indigo-50/80 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
+                50% total ratio
+              </span>
+            </div>
           </div>
         </div>
 
         {/* Card 3: Verified Mentors */}
-        <div className="rounded-xl border border-slate-200/70 bg-white p-4 shadow-none transition-colors hover:border-slate-300">
-          <div className="flex items-center justify-between">
-            <span className={cn("font-mono text-[11px] font-medium uppercase tracking-wider text-slate-400", jetbrainsMono.className)}>
-              Verified Mentors
-            </span>
-            <ShieldCheck className="h-4 w-4 text-slate-400" />
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className={cn("font-mono text-2xl font-bold text-slate-900", jetbrainsMono.className)}>
+        <div className="relative overflow-hidden bg-white/90 backdrop-blur-xl border border-white/80 rounded-2xl p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_12px_36px_rgb(0,0,0,0.07)] hover:-translate-y-0.5 transition-all duration-300">
+          {/* Floating Dot Matrix Accent */}
+          <div className="pointer-events-none absolute top-2 right-2 h-12 w-12 bg-[radial-gradient(#cbd5e1_1.5px,transparent_1.5px)] [background-size:6px_6px] opacity-40" />
+
+          <div className="relative z-10">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-xs text-slate-500 tracking-wide uppercase">
+                Verified Mentors
+              </span>
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-100 bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)]">
+                <ShieldCheck className="h-[18px] w-[18px] text-orange-500" />
+              </div>
+            </div>
+            <div className={cn("text-3xl font-extrabold text-slate-900 mt-2", jetbrainsMono.className)}>
               {stats.instructors}
-            </span>
-            <span className={cn("font-mono text-xs text-slate-400", jetbrainsMono.className)}>
-              100% verified
-            </span>
+            </div>
+            <div className="mt-2.5">
+              <span className="inline-flex items-center rounded-full border border-orange-100/60 bg-orange-50/80 px-2.5 py-0.5 text-xs font-medium text-orange-700">
+                100% verified
+              </span>
+            </div>
           </div>
         </div>
 
         {/* Card 4: System Status */}
-        <div className="rounded-xl border border-slate-200/70 bg-white p-4 shadow-none transition-colors hover:border-slate-300">
-          <div className="flex items-center justify-between">
-            <span className={cn("font-mono text-[11px] font-medium uppercase tracking-wider text-slate-400", jetbrainsMono.className)}>
-              System Status
-            </span>
-            <Activity className="h-4 w-4 text-slate-400" />
-          </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className={cn("font-mono text-2xl font-bold text-slate-900", jetbrainsMono.className)}>
+        <div className="relative overflow-hidden bg-white/90 backdrop-blur-xl border border-white/80 rounded-2xl p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_12px_36px_rgb(0,0,0,0.07)] hover:-translate-y-0.5 transition-all duration-300">
+          {/* Floating Dot Matrix Accent */}
+          <div className="pointer-events-none absolute top-2 right-2 h-12 w-12 bg-[radial-gradient(#cbd5e1_1.5px,transparent_1.5px)] [background-size:6px_6px] opacity-40" />
+
+          <div className="relative z-10">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-xs text-slate-500 tracking-wide uppercase">
+                System Status
+              </span>
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-100 bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)]">
+                <Activity className="h-[18px] w-[18px] text-emerald-500" />
+              </div>
+            </div>
+            <div className={cn("text-3xl font-extrabold text-slate-900 mt-2", jetbrainsMono.className)}>
               {stats.active}
-            </span>
-            <span className={cn("font-mono text-xs text-slate-400 inline-flex items-center gap-1.5", jetbrainsMono.className)}>
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              100% live
-            </span>
+            </div>
+            <div className="mt-2.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-100/60 bg-emerald-50/80 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                </span>
+                99.9% live
+              </span>
+            </div>
           </div>
         </div>
       </div>
