@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
   Info,
@@ -54,6 +55,7 @@ export function Sidebar({
   onCloseMobile,
   onToggleCollapse,
 }: SidebarProps) {
+  const router = useRouter();
   const [logoutOpen, setLogoutOpen] = useState(false);
   const hasHydrated = useMessageStore((state) => state.hasHydrated);
   const getTotalUnreadCount = useMessageStore((state) => state.getTotalUnreadCount);
@@ -165,7 +167,8 @@ export function Sidebar({
       });
 
       setLogoutOpen(false);
-      window.location.href = "/login";
+      router.push("/login");
+      router.refresh();
     } catch (error) {
       console.error("Logout failed:", error);
       sileo.error({

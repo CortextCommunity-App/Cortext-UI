@@ -251,7 +251,7 @@ export function AccountSettingsWorkspace({ initialUser }: AccountSettingsWorkspa
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
                   className={cn(
-                    "flex items-center gap-2 rounded-t-xl px-4 py-3 text-xs font-mono font-medium transition-all cursor-pointer whitespace-nowrap border-b-2",
+                    "flex items-center gap-2 rounded-t-xl px-4 py-3 text-xs font-mono font-medium transition-all duration-150 ease-in-out active:scale-[0.98] cursor-pointer whitespace-nowrap border-b-2",
                     isActive
                       ? "border-[#0B3F8C] bg-white text-[#082B63] font-bold shadow-2xs"
                       : "border-transparent text-slate-500 hover:text-slate-900 hover:bg-slate-100/60",
@@ -271,7 +271,7 @@ export function AccountSettingsWorkspace({ initialUser }: AccountSettingsWorkspa
 
         {/* Tab 1: Profile Information */}
         {activeTab === "profile" && (
-          <div className="p-6 sm:p-8">
+          <div className="p-6 sm:p-8 animate-in fade-in duration-200">
             <form onSubmit={handleSubmit(onSaveProfile)} noValidate className="space-y-6">
               {/* Avatar Header Row with Interactive Upload */}
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 sm:p-5">
@@ -551,14 +551,14 @@ export function AccountSettingsWorkspace({ initialUser }: AccountSettingsWorkspa
 
         {/* Tab 2: Security & Credentials */}
         {activeTab === "security" && (
-          <div className="p-6 sm:p-8">
+          <div className="p-6 sm:p-8 animate-in fade-in duration-200">
             <ChangePasswordForm />
           </div>
         )}
 
         {/* Tab 3: Preferences */}
         {activeTab === "preferences" && (
-          <div className="p-6 sm:p-8 space-y-6">
+          <div className="p-6 sm:p-8 space-y-6 animate-in fade-in duration-200">
             {/* Theme Preference */}
             <div className="space-y-3">
               <div>

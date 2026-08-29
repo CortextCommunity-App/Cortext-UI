@@ -38,11 +38,11 @@ export function SidebarItem({
       href={href}
       onClick={onNavigate}
       className={cn(
-        "relative flex min-w-0 items-center rounded-2xl py-3 text-sm font-medium transition-all duration-200",
+        "relative flex min-w-0 items-center rounded-2xl py-3 text-sm font-medium transition-all duration-150 ease-in-out active:scale-[0.98]",
         collapsed ? "justify-center px-0" : "gap-3 px-4",
         active
-          ? "bg-[var(--color-light-gray)] text-[var(--color-primary-blue)]"
-          : "text-[var(--color-dark-text)] opacity-80 hover:bg-[color:rgb(233_238_245_/_0.72)] hover:opacity-100",
+          ? "bg-[var(--color-light-gray)] text-[var(--color-primary-blue)] font-semibold shadow-2xs"
+          : "text-[var(--color-dark-text)] opacity-80 hover:bg-[color:rgb(233_238_245_/_0.72)] hover:opacity-100 transition-colors duration-150",
       )}
       aria-current={active ? "page" : undefined}
     >

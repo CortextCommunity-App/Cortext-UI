@@ -60,7 +60,7 @@ export function AppShell({
           userTitle={userTitle}
           onMenuClick={() => setMobileSidebarOpen(true)}
         />
-        <main className="scrollbar-hide flex-1 overflow-y-auto bg-[#F8FAFC] px-4 py-4 sm:px-5 sm:py-5 lg:px-6">
+        <main className="scrollbar-hide flex-1 overflow-y-auto bg-[#F8FAFC] px-4 py-4 sm:px-5 sm:py-5 lg:px-6 animate-in fade-in duration-200">
           {children}
         </main>
       </div>

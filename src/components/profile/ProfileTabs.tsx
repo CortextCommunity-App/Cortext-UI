@@ -65,7 +65,7 @@ export function ProfileTabs({ data }: ProfileTabsProps) {
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  "flex items-center gap-2 rounded-t-xl px-4 py-2.5 text-xs font-mono font-medium transition-all cursor-pointer whitespace-nowrap border-b-2",
+                  "flex items-center gap-2 rounded-t-xl px-4 py-2.5 text-xs font-mono font-medium transition-all duration-150 ease-in-out active:scale-[0.98] cursor-pointer whitespace-nowrap border-b-2",
                   isActive
                     ? "border-[#0B3F8C] bg-white text-[#082B63] font-bold shadow-2xs"
                     : "border-transparent text-slate-500 hover:text-slate-900 hover:bg-slate-100/60",
@@ -81,7 +81,7 @@ export function ProfileTabs({ data }: ProfileTabsProps) {
       </div>
 
       {/* Task 3: Split-Pane Content Area */}
-      <div className="pt-2">
+      <div className="pt-2 animate-in fade-in duration-200">
         {activeTab === "overview" && (
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
             {/* Left Pane (Main Activity Feed) */}

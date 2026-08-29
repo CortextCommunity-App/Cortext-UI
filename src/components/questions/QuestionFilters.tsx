@@ -63,7 +63,7 @@ export function QuestionFilters({
           variant={activeTopic === null ? "default" : "secondary"}
           onClick={() => onTopicChange(null)}
           className={cn(
-            "cursor-pointer text-xs font-medium transition-colors hover:opacity-90",
+            "cursor-pointer text-xs font-medium transition-all duration-150 ease-in-out active:scale-[0.96] hover:opacity-90",
             activeTopic !== null && "bg-muted/50 text-muted-foreground hover:bg-muted"
           )}
         >
@@ -77,7 +77,7 @@ export function QuestionFilters({
               variant={isActive ? "default" : "secondary"}
               onClick={() => onTopicChange(topic)}
               className={cn(
-                "cursor-pointer text-xs font-medium transition-colors hover:opacity-90",
+                "cursor-pointer text-xs font-medium transition-all duration-150 ease-in-out active:scale-[0.96] hover:opacity-90",
                 !isActive && "bg-muted/50 text-muted-foreground hover:bg-muted"
               )}
             >
