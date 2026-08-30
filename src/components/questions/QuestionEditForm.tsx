@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowLeft, Article, Plus, Tag } from "@phosphor-icons/react";
+import { sileo } from "sileo";
+import { ArrowLeft, Article, Plus, Tag as TagIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,8 +18,8 @@ import {
 } from "@/components/ui/select";
 import { CortexMarkdownEditor } from "@/components/questions/CortexMarkdownEditor";
 import type { MockQuestion } from "@/lib/mock-questions";
-import { questionCourses, questionTopics } from "@/lib/mock-questions";
-import { useQuestionStore } from "@/store/use-question-store";
+import { questionTopics } from "@/lib/mock-questions";
+import { questionService } from "@/services/question.service";
 
 type QuestionEditFormProps = {
   question: MockQuestion;
@@ -28,8 +29,6 @@ type FieldErrors = Partial<Record<"course" | "topic" | "title" | "content", stri
 
 export function QuestionEditForm({ question }: QuestionEditFormProps) {
   const router = useRouter();
-  const updateQuestion = useQuestionStore((state) => state.updateQuestion);
-  const [course, setCourse] = useState(question.course);
   const [topic, setTopic] = useState(question.topic);
   const [title, setTitle] = useState(question.title);
   const [tags, setTags] = useState(question.tags.join(", "));
@@ -46,12 +45,8 @@ export function QuestionEditForm({ question }: QuestionEditFormProps) {
     [tags],
   );
 
-  function handleSubmit() {
+  async function handleSubmit() {
     const nextErrors: FieldErrors = {};
-
-    if (!course.trim()) {
-      nextErrors.course = "Select a course or module.";
-    }
 
     if (!topic.trim()) {
       nextErrors.topic = "Select a topic.";
@@ -73,20 +68,30 @@ export function QuestionEditForm({ question }: QuestionEditFormProps) {
 
     setIsSaving(true);
 
-    updateQuestion(
-      question.id,
-      {
-        course,
-        topic,
-        title,
-        content,
+    try {
+      await questionService.updateQuestion(question.id, {
+        title: title.trim(),
+        content: content.trim(),
+        topic: topic.trim(),
         tags: tagPreview,
-      },
-      question,
-    );
+      });
 
-    router.replace(`/questions/${question.id}`);
-    router.refresh();
+      sileo.success({
+        title: "Question Updated",
+        description: "Your question modifications have been saved.",
+      });
+
+      router.replace(`/questions/${question.id}`);
+      router.refresh();
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : "Failed to update question. Please try again.";
+      sileo.error({
+        title: "Update Failed",
+        description: message,
+      });
+      setIsSaving(false);
+    }
   }
 
   return (
@@ -145,62 +150,32 @@ export function QuestionEditForm({ question }: QuestionEditFormProps) {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-5 px-5 py-5">
-            <div className="grid gap-5 lg:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="question-course" className="text-sm font-medium text-[#082B63]">
-                  Course or module
-                </Label>
-                <Select value={course} onValueChange={setCourse}>
-                  <SelectTrigger
-                    id="question-course"
-                    className="h-12 rounded-xl border-[#E9EEF5] bg-white px-4 text-[#082B63] shadow-sm focus:ring-[#0B3F8C]"
-                  >
-                    <SelectValue placeholder="Select a course" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border border-[#E9EEF5] bg-white p-1 shadow-xl">
-                    {questionCourses.map((item) => (
-                      <SelectItem
-                        key={item}
-                        value={item}
-                        className="rounded-lg px-3 py-2 text-[#1F2937] focus:bg-[#E9EEF5] focus:text-[#082B63]"
-                      >
-                        {item}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {errors.course ? (
-                  <p className="text-xs text-[#F58220]">{errors.course}</p>
-                ) : null}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="question-topic" className="text-sm font-medium text-[#082B63]">
-                  Topic
-                </Label>
-                <Select value={topic} onValueChange={setTopic}>
-                  <SelectTrigger
-                    id="question-topic"
-                    className="h-12 rounded-xl border-[#E9EEF5] bg-white px-4 text-[#082B63] shadow-sm focus:ring-[#0B3F8C]"
-                  >
-                    <SelectValue placeholder="Select a topic" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border border-[#E9EEF5] bg-white p-1 shadow-xl">
-                    {questionTopics.map((item) => (
-                      <SelectItem
-                        key={item}
-                        value={item}
-                        className="rounded-lg px-3 py-2 text-[#1F2937] focus:bg-[#E9EEF5] focus:text-[#082B63]"
-                      >
-                        {item}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {errors.topic ? (
-                  <p className="text-xs text-[#F58220]">{errors.topic}</p>
-                ) : null}
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="question-topic" className="text-sm font-medium text-[#082B63]">
+                Topic
+              </Label>
+              <Select value={topic} onValueChange={setTopic}>
+                <SelectTrigger
+                  id="question-topic"
+                  className="h-12 rounded-xl border-[#E9EEF5] bg-white px-4 text-[#082B63] shadow-sm focus:ring-[#0B3F8C]"
+                >
+                  <SelectValue placeholder="Select a topic" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border border-[#E9EEF5] bg-white p-1 shadow-xl">
+                  {questionTopics.map((item) => (
+                    <SelectItem
+                      key={item}
+                      value={item}
+                      className="rounded-lg px-3 py-2 text-[#1F2937] focus:bg-[#E9EEF5] focus:text-[#082B63]"
+                    >
+                      {item}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {errors.topic ? (
+                <p className="text-xs text-[#F58220]">{errors.topic}</p>
+              ) : null}
             </div>
 
             <div className="space-y-2">
@@ -223,8 +198,7 @@ export function QuestionEditForm({ question }: QuestionEditFormProps) {
                 onChange={setContent}
                 minHeight={320}
                 label="Description"
-                description="Refine your explanation and keep helpful code blocks."
-                tips={["Keep tags accurate", "Use triple backticks for code blocks"]}
+                description="Explain your question clearly and include code snippets if needed."
               />
               {errors.content ? (
                 <p className="text-xs text-[#F58220]">{errors.content}</p>
@@ -239,7 +213,7 @@ export function QuestionEditForm({ question }: QuestionEditFormProps) {
                 id="question-tags"
                 value={tags}
                 onChange={(event) => setTags(event.target.value)}
-                placeholder="Example: JWT, Next.js, Spring Boot"
+                placeholder="Example: JavaScript, Next.js"
                 className="h-12 rounded-xl border-[#E9EEF5] bg-white px-4 shadow-none focus:border-[#0B3F8C] focus:ring-[color:rgb(11_63_140_/_0.12)]"
               />
               <div className="flex flex-wrap gap-2">
@@ -248,7 +222,7 @@ export function QuestionEditForm({ question }: QuestionEditFormProps) {
                     key={tag}
                     className="inline-flex items-center gap-1 rounded-xl border border-[#E9EEF5] bg-[#F8FAFC] px-3 py-1.5 text-xs font-medium text-[#082B63]"
                   >
-                    <Tag size={12} />
+                    <TagIcon size={12} />
                     {tag}
                   </span>
                 ))}
@@ -270,7 +244,9 @@ export function QuestionEditForm({ question }: QuestionEditFormProps) {
                 className="h-11 rounded-xl bg-[#0B3F8C] px-5 text-white hover:bg-[#082B63]"
               >
                 <Plus size={18} className="text-white" />
-                <span className="text-white">{isSaving ? "Saving..." : "Save changes"}</span>
+                <span className="text-white">
+                  {isSaving ? "Saving..." : "Save Changes"}
+                </span>
               </Button>
             </div>
           </CardContent>

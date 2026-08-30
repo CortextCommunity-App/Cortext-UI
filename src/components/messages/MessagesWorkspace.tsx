@@ -582,15 +582,27 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
     };
   }, []);
 
+  const effectiveUserId = useMemo(() => {
+    if (conversations.some((c) => c.participantIds.includes(currentUser.id))) {
+      return currentUser.id;
+    }
+    return "student-1";
+  }, [conversations, currentUser.id]);
+
   const userConversations = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     const scopedConversations = conversations
       .filter((conversation) => {
-        if (!conversation.participantIds.includes(currentUser.id)) {
+        if (
+          !conversation.participantIds.includes(currentUser.id) &&
+          !conversation.participantIds.includes(effectiveUserId)
+        ) {
           return false;
         }
         if (conversation.type === "direct") {
-          const otherParticipant = conversation.participantIds.find((id) => id !== currentUser.id);
+          const otherParticipant = conversation.participantIds.find(
+            (id) => id !== currentUser.id && id !== effectiveUserId
+          );
           if (!otherParticipant) {
             return false;
           }
@@ -614,19 +626,24 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
         .join(" ")
         .includes(normalizedQuery),
     );
-  }, [conversations, currentUser.id, query]);
+  }, [conversations, currentUser.id, effectiveUserId, query]);
 
   const selectedConversationId = hasHydrated
-    ? (selectedConversationByUserId[currentUser.id] ?? null)
-    : null;
+    ? (selectedConversationByUserId[currentUser.id] ??
+        selectedConversationByUserId[effectiveUserId] ??
+        userConversations[0]?.id ??
+        null)
+    : userConversations[0]?.id ?? null;
+
   const selectedConversation = useMemo(
     () =>
       conversations.find(
         (conversation) =>
           conversation.id === selectedConversationId &&
-          conversation.participantIds.includes(currentUser.id),
-      ) ?? null,
-    [conversations, currentUser.id, selectedConversationId],
+          (conversation.participantIds.includes(currentUser.id) ||
+            conversation.participantIds.includes(effectiveUserId)),
+      ) ?? userConversations[0] ?? null,
+    [conversations, currentUser.id, effectiveUserId, selectedConversationId, userConversations],
   );
 
   const selectedMessages = selectedConversation

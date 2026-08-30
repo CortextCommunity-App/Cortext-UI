@@ -2,9 +2,16 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { sileo } from "sileo";
-import { ArrowLeft, Article, Plus, Tag } from "@phosphor-icons/react";
+import {
+  ArrowLeft,
+  Article,
+  Check,
+  Plus,
+  Tag as TagIcon,
+  X,
+} from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,83 +24,133 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CortexMarkdownEditor } from "@/components/questions/CortexMarkdownEditor";
-import type { MockUser } from "@/lib/mock-users";
-import { questionCourses, questionTopics } from "@/lib/mock-questions";
-import { useNotificationStore } from "@/store/use-notification-store";
-import { useQuestionStore } from "@/store/use-question-store";
-import { useReputationStore } from "@/store/use-reputation-store";
+import { questionService } from "@/services/question.service";
+import { taxonomyService, type Category, type Tag } from "@/services/taxonomy.service";
 
-const markdownStarter = `Describe your question
+const markdownStarter = `Describe your technical issue or question clearly.
 
-You can include code:
+### Steps to Reproduce
+1. 
+2. 
 
-\`\`\`js
-const token = localStorage.getItem("token");
+### Code Snippet
+\`\`\`typescript
+// paste relevant code here
 \`\`\`
+
+### Expected Behavior vs Actual Behavior
 `;
 
-type AskQuestionFormProps = {
-  currentUser: Pick<MockUser, "id" | "fullName" | "role" | "profileImageUrl">;
-};
+type FieldErrors = Partial<Record<"category" | "title" | "content" | "tags", string>>;
 
-type FieldErrors = Partial<Record<"course" | "topic" | "title" | "content", string>>;
-
-function getRoleLabel(role: MockUser["role"]) {
-  if (role === "admin") {
-    return "Admin";
-  }
-
-  if (role === "instructor") {
-    return "Instructor";
-  }
-
-  return "Student";
-}
-
-export function AskQuestionForm({ currentUser }: AskQuestionFormProps) {
+export function AskQuestionForm() {
   const router = useRouter();
-  const addQuestion = useQuestionStore((state) => state.addQuestion);
-  const recordQuestionCreated = useReputationStore((state) => state.recordQuestionCreated);
-  const addNotification = useNotificationStore((state) => state.addNotification);
-  const [course, setCourse] = useState<string>(questionCourses[0]);
-  const [topic, setTopic] = useState<string>(questionTopics[0]);
+
+  // Dynamic categories and tags loaded from Spring Boot backend
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [availableTags, setAvailableTags] = useState<Tag[]>([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
   const [title, setTitle] = useState("");
-  const [tags, setTags] = useState("JavaScript, Next.js");
+  const [selectedTags, setSelectedTags] = useState<string[]>(["Java", "Spring Boot"]);
+  const [customTagInput, setCustomTagInput] = useState("");
   const [content, setContent] = useState(markdownStarter);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLoadingTaxonomy, setIsLoadingTaxonomy] = useState(true);
 
+  // Fetch dynamic categories and tags from GET /api/v1/categories and GET /api/v1/tags
   useEffect(() => {
-    useReputationStore.persist.rehydrate();
-    useNotificationStore.persist.rehydrate();
+    let isCurrent = true;
+    async function loadTaxonomy() {
+      setIsLoadingTaxonomy(true);
+      try {
+        const [cats, tags] = await Promise.all([
+          taxonomyService.getCategories(),
+          taxonomyService.getTags(),
+        ]);
+        if (isCurrent) {
+          setCategories(cats);
+          if (cats.length > 0) {
+            setSelectedCategoryId(String(cats[0].id));
+          }
+          setAvailableTags(tags);
+        }
+      } catch {
+        // Fallback gracefully
+      } finally {
+        if (isCurrent) setIsLoadingTaxonomy(false);
+      }
+    }
+    loadTaxonomy();
+    return () => {
+      isCurrent = false;
+    };
   }, []);
 
-  const tagPreview = useMemo(
-    () =>
-      tags
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter(Boolean),
-    [tags],
-  );
+  // Toggle backend tag in/out of selectedTags
+  const handleToggleTag = (tagName: string) => {
+    const trimmed = tagName.trim();
+    if (!trimmed) return;
 
-  function handleSubmit() {
+    setSelectedTags((prev) => {
+      const exists = prev.some((t) => t.toLowerCase() === trimmed.toLowerCase());
+      if (exists) {
+        return prev.filter((t) => t.toLowerCase() !== trimmed.toLowerCase());
+      }
+      return [...prev, trimmed];
+    });
+
+    if (errors.tags) {
+      setErrors((prev) => ({ ...prev, tags: undefined }));
+    }
+  };
+
+  // Add custom tag from input
+  const handleAddCustomTag = () => {
+    const trimmed = customTagInput.trim().replace(/^#/, "");
+    if (!trimmed) return;
+
+    const parts = trimmed.split(",").map((p) => p.trim()).filter(Boolean);
+    setSelectedTags((prev) => {
+      const set = new Set(prev.map((t) => t.toLowerCase()));
+      const next = [...prev];
+      for (const part of parts) {
+        if (!set.has(part.toLowerCase())) {
+          set.add(part.toLowerCase());
+          next.push(part);
+        }
+      }
+      return next;
+    });
+
+    setCustomTagInput("");
+    if (errors.tags) {
+      setErrors((prev) => ({ ...prev, tags: undefined }));
+    }
+  };
+
+  // Remove selected tag
+  const handleRemoveTag = (tagToRemove: string) => {
+    setSelectedTags((prev) => prev.filter((t) => t !== tagToRemove));
+  };
+
+  async function handleSubmit() {
     const nextErrors: FieldErrors = {};
 
-    if (!course.trim()) {
-      nextErrors.course = "Select a course or module.";
-    }
-
-    if (!topic.trim()) {
-      nextErrors.topic = "Select a topic.";
+    if (!selectedCategoryId && categories.length > 0) {
+      nextErrors.category = "Please select a category.";
     }
 
     if (!title.trim()) {
-      nextErrors.title = "Enter a question title.";
+      nextErrors.title = "Enter a clear question title.";
     }
 
     if (!content.trim()) {
       nextErrors.content = "Add a Markdown description for your question.";
+    }
+
+    if (selectedTags.length === 0) {
+      nextErrors.tags = "Please select or enter at least one tag.";
     }
 
     setErrors(nextErrors);
@@ -104,50 +161,45 @@ export function AskQuestionForm({ currentUser }: AskQuestionFormProps) {
 
     setIsSubmitting(true);
 
-    const question = addQuestion({
-      course,
-      topic,
-      title,
-      content,
-      tags: tagPreview,
-      authorName: currentUser.fullName,
-      authorRole: getRoleLabel(currentUser.role),
-      authorAvatarUrl: currentUser.profileImageUrl || undefined,
-    });
+    try {
+      const selectedCat = categories.find((c) => String(c.id) === String(selectedCategoryId));
+      const payload = {
+        title: title.trim(),
+        content: content.trim(),
+        categoryId: selectedCategoryId || null,
+        categoryName: selectedCat?.name || selectedCat?.categoryName,
+        tagNames: selectedTags,
+        tags: selectedTags,
+        topic: selectedCat?.name || selectedCat?.categoryName || "General",
+      };
 
-    const rewardSummary = recordQuestionCreated(currentUser.id, question.id);
+      const createdQuestion = await questionService.createQuestion(payload);
 
-    rewardSummary.badgesEarned.forEach((badge) => {
       sileo.success({
-        title: "Badge earned",
-        description: `You unlocked ${badge.name}.`,
+        title: "Question Published!",
+        description: "Your question has been posted to the community feed.",
       });
-      addNotification({
-        userId: currentUser.id,
-        type: "badge",
-        title: "Badge earned",
-        description: `You unlocked ${badge.name}.`,
-        targetUrl: "/profile",
-        metadata: {
-          badgeId: badge.id,
-          questionId: question.id,
-        },
-      });
-    });
 
-    router.replace("/questions");
-    router.refresh();
+      if (createdQuestion?.id) {
+        router.push(`/questions/${createdQuestion.id}`);
+      } else {
+        router.push(`/questions?refresh=${Date.now()}`);
+      }
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : "Failed to publish question. Please try again.";
+      sileo.error({
+        title: "Error Creating Question",
+        description: message,
+      });
+      setIsSubmitting(false);
+    }
   }
 
   return (
     <div className="relative w-full max-w-none space-y-5 overflow-hidden">
       <div className="pointer-events-none absolute -right-12 top-6 h-40 w-40 rounded-full bg-[#6FA8DC]/20 blur-3xl" />
       <div className="pointer-events-none absolute right-8 top-18 h-10 w-10 rotate-12 rounded-2xl border border-[#6FA8DC]/25 bg-white/60" />
-      <div className="pointer-events-none absolute left-6 top-12 grid grid-cols-4 gap-2 opacity-20">
-        {Array.from({ length: 12 }).map((_, index) => (
-          <span key={index} className="h-1.5 w-1.5 rounded-full bg-[#1E73BE]" />
-        ))}
-      </div>
 
       <div className="relative z-10 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -163,153 +215,218 @@ export function AskQuestionForm({ currentUser }: AskQuestionFormProps) {
           </Button>
         </div>
 
+        {/* Hero Header Card */}
         <Card className="cortex-enter overflow-hidden rounded-2xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
-          <CardContent className="relative px-5 py-5">
+          <CardContent className="relative px-5 py-6">
             <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,#FFFFFF_0%,#F8FAFC_65%,#EEF5FF_100%)]" />
             <div className="pointer-events-none absolute right-6 top-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EAF2FF] text-[#0B3F8C] shadow-sm">
               <Article size={28} weight="fill" />
             </div>
-            <div className="pointer-events-none absolute bottom-5 right-24 h-10 w-20 rounded-[22px] bg-[#F58220]/10" />
 
-            <div className="relative space-y-4">
+            <div className="relative space-y-3">
               <div className="inline-flex items-center rounded-xl bg-[#EAF2FF] px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]">
-                Ask Question
+                New Question
               </div>
               <div className="max-w-4xl space-y-2">
-                <CardTitle className="text-2xl font-semibold tracking-[-0.03em] text-[#082B63] sm:text-3xl">
-                  Create a Markdown Question
+                <CardTitle className="text-2xl font-bold tracking-tight text-[#082B63] sm:text-3xl">
+                  Ask the Community
                 </CardTitle>
-                <p className="text-sm leading-7 text-[#1F2937]/70">
-                  Choose a course, write a clear title, explain your problem in Markdown,
-                  and add tags so other students can help quickly.
+                <p className="text-sm leading-relaxed text-[#1F2937]/70">
+                  Select a category, write a descriptive title, explain the details in Markdown,
+                  and attach relevant tags so instructors and peers can provide accurate solutions.
                 </p>
               </div>
             </div>
           </CardContent>
         </Card>
 
+        {/* Main Form Card */}
         <Card className="cortex-enter cortex-delay-1 rounded-2xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
-          <CardHeader className="border-b border-[#E9EEF5] px-5 py-5">
+          <CardHeader className="border-b border-[#E9EEF5] px-6 py-5">
             <CardTitle className="text-lg font-semibold text-[#082B63]">
               Question Details
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-5 px-5 py-5">
-            <div className="grid gap-5 lg:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="question-course" className="text-sm font-medium text-[#082B63]">
-                  Course or module
-                </Label>
-                <Select value={course} onValueChange={setCourse}>
-                  <SelectTrigger
-                    id="question-course"
-                    className="h-12 rounded-xl border-[#E9EEF5] bg-white px-4 text-[#082B63] shadow-sm focus:ring-[#0B3F8C]"
-                  >
-                    <SelectValue placeholder="Select a course" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border border-[#E9EEF5] bg-white p-1 shadow-xl">
-                    {questionCourses.map((item) => (
+          <CardContent className="space-y-6 px-6 py-6">
+            {/* Category Dropdown */}
+            <div className="space-y-2">
+              <Label htmlFor="question-category" className="text-sm font-semibold text-[#082B63]">
+                Category {isLoadingTaxonomy ? "(Loading categories...)" : ""}
+              </Label>
+              <Select value={selectedCategoryId} onValueChange={setSelectedCategoryId}>
+                <SelectTrigger
+                  id="question-category"
+                  className="h-12 rounded-xl border-[#E9EEF5] bg-white px-4 text-[#082B63] shadow-sm focus:ring-[#0B3F8C]"
+                >
+                  <SelectValue placeholder={categories.length ? "Select a category" : "General Engineering"} />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border border-[#E9EEF5] bg-white p-1 shadow-xl">
+                  {categories.length > 0 ? (
+                    categories.map((cat) => (
                       <SelectItem
-                        key={item}
-                        value={item}
-                        className="rounded-lg px-3 py-2 text-[#1F2937] focus:bg-[#E9EEF5] focus:text-[#082B63]"
+                        key={String(cat.id)}
+                        value={String(cat.id)}
+                        className="rounded-lg px-3 py-2.5 text-[#1F2937] focus:bg-[#EAF2FF] focus:text-[#082B63] font-medium"
                       >
-                        {item}
+                        {cat.name || cat.categoryName}
                       </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {errors.course ? (
-                  <p className="text-xs text-[#F58220]">{errors.course}</p>
-                ) : null}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="question-topic" className="text-sm font-medium text-[#082B63]">
-                  Topic
-                </Label>
-                <Select value={topic} onValueChange={setTopic}>
-                  <SelectTrigger
-                    id="question-topic"
-                    className="h-12 rounded-xl border-[#E9EEF5] bg-white px-4 text-[#082B63] shadow-sm focus:ring-[#0B3F8C]"
-                  >
-                    <SelectValue placeholder="Select a topic" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl border border-[#E9EEF5] bg-white p-1 shadow-xl">
-                    {questionTopics.map((item) => (
-                      <SelectItem
-                        key={item}
-                        value={item}
-                        className="rounded-lg px-3 py-2 text-[#1F2937] focus:bg-[#E9EEF5] focus:text-[#082B63]"
-                      >
-                        {item}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {errors.topic ? (
-                  <p className="text-xs text-[#F58220]">{errors.topic}</p>
-                ) : null}
-              </div>
+                    ))
+                  ) : (
+                    <SelectItem
+                      value="general"
+                      className="rounded-lg px-3 py-2 text-[#1F2937] focus:bg-[#EAF2FF] focus:text-[#082B63]"
+                    >
+                      General Engineering
+                    </SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
+              {errors.category && (
+                <p className="text-xs font-medium text-rose-600">{errors.category}</p>
+              )}
             </div>
 
+            {/* Question Title */}
             <div className="space-y-2">
-              <Label htmlFor="question-title" className="text-sm font-medium text-[#082B63]">
-                Question title
+              <Label htmlFor="question-title" className="text-sm font-semibold text-[#082B63]">
+                Question Title
               </Label>
               <Input
                 id="question-title"
                 value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                placeholder="Enter a clear question title"
-                className="h-12 rounded-xl border-[#E9EEF5] bg-white px-4 shadow-none focus:border-[#0B3F8C] focus:ring-[color:rgb(11_63_140_/_0.12)]"
+                onChange={(event) => {
+                  setTitle(event.target.value);
+                  if (errors.title) setErrors((prev) => ({ ...prev, title: undefined }));
+                }}
+                placeholder="e.g. How to implement JWT authentication with Refresh Tokens in Spring Boot 3?"
+                className="h-12 rounded-xl border-[#E9EEF5] bg-white px-4 text-sm font-medium shadow-none focus:border-[#0B3F8C] focus:ring-[color:rgb(11_63_140_/_0.12)]"
               />
-              {errors.title ? <p className="text-xs text-[#F58220]">{errors.title}</p> : null}
+              {errors.title && (
+                <p className="text-xs font-medium text-rose-600">{errors.title}</p>
+              )}
             </div>
 
+            {/* Markdown Description */}
             <div className="space-y-2">
               <CortexMarkdownEditor
                 value={content}
-                onChange={setContent}
+                onChange={(val) => {
+                  setContent(val);
+                  if (errors.content) setErrors((prev) => ({ ...prev, content: undefined }));
+                }}
                 minHeight={320}
                 label="Description"
-                description="Explain your problem clearly and include code if needed."
-                tips={["Use triple backticks for code blocks"]}
+                description="Explain your technical question clearly and include code snippets with syntax highlighting."
+                tips={["Use triple backticks for code blocks with language identifiers (e.g. ```java or ```typescript)"]}
               />
-              {errors.content ? (
-                <p className="text-xs text-[#F58220]">{errors.content}</p>
-              ) : null}
+              {errors.content && (
+                <p className="text-xs font-medium text-rose-600">{errors.content}</p>
+              )}
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="question-tags" className="text-sm font-medium text-[#082B63]">
-                Tags
-              </Label>
-              <Input
-                id="question-tags"
-                value={tags}
-                onChange={(event) => setTags(event.target.value)}
-                placeholder="Example: JWT, Next.js, Spring Boot"
-                className="h-12 rounded-xl border-[#E9EEF5] bg-white px-4 shadow-none focus:border-[#0B3F8C] focus:ring-[color:rgb(11_63_140_/_0.12)]"
-              />
-              <div className="flex flex-wrap gap-2">
-                {tagPreview.map((tag) => (
-                  <span
-                    key={tag}
-                    className="inline-flex items-center gap-1 rounded-xl border border-[#E9EEF5] bg-[#F8FAFC] px-3 py-1.5 text-xs font-medium text-[#082B63]"
-                  >
-                    <Tag size={12} />
-                    {tag}
-                  </span>
-                ))}
+            {/* Tags Selection & Suggestions */}
+            <div className="space-y-3 pt-2">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="question-tags" className="text-sm font-semibold text-[#082B63]">
+                  Tags
+                </Label>
+                <span className="text-xs text-slate-400">
+                  {selectedTags.length} tag{selectedTags.length === 1 ? "" : "s"} selected
+                </span>
               </div>
+
+              {/* Selected Tags Display */}
+              {selectedTags.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl border border-slate-200/80 bg-slate-50/50">
+                  {selectedTags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-[#0B3F8C] transition-all"
+                    >
+                      <TagIcon size={12} weight="fill" />
+                      <span>{tag}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveTag(tag)}
+                        className="rounded-full p-0.5 hover:bg-blue-200/60 text-blue-600 hover:text-blue-900 transition-colors"
+                        aria-label={`Remove tag ${tag}`}
+                      >
+                        <X size={11} weight="bold" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* Custom Tag Input */}
+              <div className="flex gap-2">
+                <Input
+                  id="question-tags"
+                  value={customTagInput}
+                  onChange={(e) => setCustomTagInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === ",") {
+                      e.preventDefault();
+                      handleAddCustomTag();
+                    }
+                  }}
+                  placeholder="Type a tag and press Enter (or comma)..."
+                  className="h-11 rounded-xl border-[#E9EEF5] bg-white px-4 text-xs font-medium shadow-none focus:border-[#0B3F8C]"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleAddCustomTag}
+                  disabled={!customTagInput.trim()}
+                  className="h-11 rounded-xl border-[#E9EEF5] px-4 text-xs font-semibold text-[#082B63] hover:bg-blue-50"
+                >
+                  Add Tag
+                </Button>
+              </div>
+              {errors.tags && (
+                <p className="text-xs font-medium text-rose-600">{errors.tags}</p>
+              )}
+
+              {/* Dynamic Database Tag Pills / Badges */}
+              {availableTags.length > 0 && (
+                <div className="space-y-2 pt-1">
+                  <span className="text-xs font-semibold text-slate-500">
+                    Available tags from database (click to select):
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {availableTags.map((tag) => {
+                      const tagName = tag.name || tag.tagName || "";
+                      if (!tagName) return null;
+                      const isSelected = selectedTags.some(
+                        (t) => t.toLowerCase() === tagName.toLowerCase()
+                      );
+                      return (
+                        <button
+                          key={String(tag.id)}
+                          type="button"
+                          onClick={() => handleToggleTag(tagName)}
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
+                            isSelected
+                              ? "border-blue-600 bg-blue-600 text-white font-semibold shadow-2xs"
+                              : "border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                          }`}
+                        >
+                          {isSelected && <Check size={12} weight="bold" />}
+                          <span>{tagName}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div className="flex flex-col gap-3 border-t border-[#E9EEF5] pt-4 sm:flex-row sm:justify-end">
+            {/* Submit Action Bar */}
+            <div className="flex flex-col gap-3 border-t border-[#E9EEF5] pt-5 sm:flex-row sm:justify-end">
               <Button
                 asChild
                 variant="outline"
-                className="h-11 rounded-xl border-[#E9EEF5] bg-white px-5 text-[#082B63] hover:bg-[#E9EEF5]/60"
+                className="h-11 rounded-xl border-[#E9EEF5] bg-white px-5 text-[#082B63] hover:bg-[#E9EEF5]/60 font-semibold"
               >
                 <Link href="/questions">Cancel</Link>
               </Button>
@@ -317,32 +434,11 @@ export function AskQuestionForm({ currentUser }: AskQuestionFormProps) {
                 type="button"
                 disabled={isSubmitting}
                 onClick={handleSubmit}
-                className="h-11 rounded-xl bg-[#0B3F8C] px-5 text-white hover:bg-[#082B63]"
+                className="h-11 rounded-xl bg-[#0B3F8C] px-6 text-white hover:bg-[#082B63] font-semibold shadow-sm transition-all disabled:opacity-50"
               >
-                <Plus size={18} className="text-white" />
-                <span className="text-white">
-                  {isSubmitting ? "Saving..." : "Submit Question"}
-                </span>
+                <Plus size={18} className="mr-1.5" />
+                <span>{isSubmitting ? "Publishing..." : "Publish Question"}</span>
               </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="cortex-enter-soft cortex-delay-2 rounded-2xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
-          <CardContent className="px-5 py-5">
-            <div className="flex items-start gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EAF2FF] text-[#0B3F8C]">
-                <Article size={20} weight="fill" />
-              </div>
-              <div className="space-y-2">
-                <h2 className="text-lg font-semibold text-[#082B63]">Mock submit only</h2>
-                <p className="text-sm leading-7 text-[#1F2937]/70">
-                  This screen demonstrates the Markdown ask flow only.
-                </p>
-                <p className="text-sm leading-7 text-[#1F2937]/70">
-                  TODO: Add Ask Question create flow.
-                </p>
-              </div>
             </div>
           </CardContent>
         </Card>
@@ -350,3 +446,5 @@ export function AskQuestionForm({ currentUser }: AskQuestionFormProps) {
     </div>
   );
 }
+
+export default AskQuestionForm;

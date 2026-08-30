@@ -9,20 +9,17 @@ const protectedRoutes = [
   "/certificates",
   "/dashboard",
   "/events",
+  "/settings",
+  "/bookmarks",
+  "/topics",
+  "/instructor",
+  "/admin",
 ];
 
-const publicOnlyRoutes = [
-  "/",
+const authRoutes = [
   "/login",
   "/register",
-];
-
-const sessionCookieNames = [
-  "authjs.session-token",
-  "__Secure-authjs.session-token",
-  "next-auth.session-token",  
-  "__Secure-next-auth.session-token",
-  "cortex_auth",
+  "/verify-otp",
 ];
 
 function isProtectedRoute(pathname: string) {
@@ -31,32 +28,33 @@ function isProtectedRoute(pathname: string) {
   );
 }
 
-function isPublicOnlyRoute(pathname: string) {
-  return publicOnlyRoutes.includes(pathname);
-}
-
-function hasAuthSessionCookie(request: NextRequest) {
-  const hasAuthJsCookie = sessionCookieNames.some(
-    (cookieName) => request.cookies.get(cookieName)?.value,
+function isAuthRoute(pathname: string) {
+  return authRoutes.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`)
   );
-  const hasMockCookie = request.cookies.get("cortex_auth")?.value === "true";
-
-  return hasAuthJsCookie || hasMockCookie;
 }
 
 export function proxy(request: NextRequest) {
+  const token =
+    request.cookies.get("cortex_access_token")?.value ||
+    request.cookies.get("cortex_auth")?.value ||
+    request.cookies.get("authjs.session-token")?.value ||
+    request.cookies.get("__Secure-authjs.session-token")?.value ||
+    request.cookies.get("next-auth.session-token")?.value ||
+    request.cookies.get("__Secure-next-auth.session-token")?.value;
+
   const { pathname } = request.nextUrl;
 
-  const isLoggedIn = hasAuthSessionCookie(request);
+  // If user has valid token and visits login/register/verify-otp, redirect to questions feed
+  if (token && isAuthRoute(pathname)) {
+    return NextResponse.redirect(new URL("/questions", request.url));
+  }
 
-  if (!isLoggedIn && isProtectedRoute(pathname)) {
+  // If unauthenticated user accesses protected routes, redirect to login
+  if (!token && isProtectedRoute(pathname)) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("callbackUrl", `${pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(loginUrl);
-  }
-
-  if (isLoggedIn && isPublicOnlyRoute(pathname)) {
-    return NextResponse.redirect(new URL("/questions", request.url));
   }
 
   return NextResponse.next();
@@ -64,17 +62,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/",
-    "/login",
-    "/register",
-    "/forgot-password",
-    "/messages/:path*",
-    "/leaderboard/:path*",
-    "/users/:path*",
-    "/questions/:path*",
-    "/profile/:path*",
-    "/certificates/:path*",
-    "/dashboard/:path*",
-    "/events/:path*",
+    "/((?!api|_next/static|_next/image|favicon.ico|Logo.svg|Logo_Notext.svg).*)",
   ],
 };

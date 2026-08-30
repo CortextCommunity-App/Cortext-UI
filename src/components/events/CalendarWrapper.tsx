@@ -31,6 +31,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CreateEventDialog } from "@/components/events/CreateEventDialog";
 import { EventListView } from "@/components/events/EventListView";
 import { useEventStore, type CalendarEvent } from "@/store/use-event-store";
+import { eventService, normalizeBackendEvent } from "@/services/event.service";
 import { cn } from "@/lib/utils";
 import { sileo } from "sileo";
 
@@ -66,9 +67,32 @@ export default function CalendarWrapper({
   const [searchQuery, setSearchQuery] = React.useState("");
   const [filterType, setFilterType] = React.useState<string>("All");
 
-  // Rehydrate the store on mount
+  // Rehydrate the store on mount and fetch live backend events
   React.useEffect(() => {
     useEventStore.persist.rehydrate();
+
+    let isCurrent = true;
+    async function loadBackendEvents() {
+      try {
+        const payload = await eventService.getEvents();
+        const items = Array.isArray(payload)
+          ? payload
+          : Array.isArray(payload?.content)
+          ? payload.content
+          : [];
+        if (items.length > 0 && isCurrent) {
+          const normalized = items.map(normalizeBackendEvent);
+          useEventStore.setState({ events: normalized });
+        }
+      } catch (err) {
+        console.warn("Spring Boot GET /api/v1/events warning:", err);
+      }
+    }
+    loadBackendEvents();
+
+    return () => {
+      isCurrent = false;
+    };
   }, []);
 
   const filteredEvents = React.useMemo(() => {

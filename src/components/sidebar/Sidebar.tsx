@@ -13,6 +13,7 @@ import { sileo } from "sileo";
 import { cn } from "@/lib/utils";
 import { getNavigationByRole } from "@/config/navigation";
 import type { UserRole } from "@/types/auth";
+import { authService } from "@/services/auth.service";
 import { useMessageStore } from "@/store/use-message-store";
 import { useTranslation } from "@/providers/TranslationProvider";
 import { Button } from "@/components/ui/button";
@@ -147,6 +148,8 @@ export function Sidebar({
 
   async function handleLogout() {
     try {
+      await authService.logout();
+
       if (typeof window !== "undefined") {
         localStorage.removeItem("cortex_messages_store");
         localStorage.removeItem("cortex_questions_store");
@@ -157,6 +160,7 @@ export function Sidebar({
 
       if (typeof document !== "undefined") {
         document.cookie = "cortex_auth=; path=/; max-age=0";
+        document.cookie = "cortex_access_token=; path=/; max-age=0";
       }
 
       await signOut({ redirect: false, callbackUrl: "/login" });

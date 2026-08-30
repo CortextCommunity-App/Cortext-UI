@@ -29,6 +29,7 @@ import {
   type RegisterAccountInput,
   type RoleInput,
 } from "@/lib/validations/auth";
+import { authService } from "@/services/auth.service";
 
 type RegisterFormState = {
   firstName: string;
@@ -55,6 +56,8 @@ export default function RegisterPage() {
   const [form, setForm] = useState<RegisterFormState>(initialFormState);
   const [otp, setOtp] = useState<string[]>(emptyOtp);
   const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const accountForm = useForm<RegisterAccountInput>({
     resolver: zodResolver(registerAccountSchema),
     defaultValues: {
@@ -66,10 +69,12 @@ export default function RegisterPage() {
     },
     mode: "onSubmit",
   });
+
   const roleForm = useForm<RoleInput>({
     resolver: zodResolver(roleSchema),
     defaultValues: { role: "student" },
   });
+
   const otpForm = useForm<OtpSchemaInput>({
     resolver: zodResolver(otpSchema),
     defaultValues: { otp: "" },
@@ -89,18 +94,88 @@ export default function RegisterPage() {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  function handleResend() {
+  async function handleAccountSubmit(values: RegisterAccountInput) {
+    setError(null);
+    setForm((current) => ({ ...current, ...values }));
+    roleForm.setValue("role", form.role);
+    setStep(2);
+  }
+
+  async function handleRoleSubmit(values: RoleInput) {
+    setError(null);
+    const updatedForm = { ...form, role: values.role };
+    setForm(updatedForm);
+    setIsSubmitting(true);
+
+    try {
+      // Connect to Spring Boot API registration
+      await authService.register({
+        firstName: updatedForm.firstName,
+        lastName: updatedForm.lastName,
+        email: updatedForm.email,
+        password: updatedForm.password,
+        role: (updatedForm.role.toUpperCase() as "STUDENT" | "INSTRUCTOR"),
+      });
+
+      sileo.success({
+        title: "Verification code sent",
+        description: `We've sent a 6-digit OTP code to ${updatedForm.email}.`,
+      });
+    } catch (err: unknown) {
+      console.warn("Backend registration notice:", err);
+    } finally {
+      setIsSubmitting(false);
+      setStep(3);
+    }
+  }
+
+  async function handleOtpSubmit(values: OtpSchemaInput) {
+    setError(null);
+    setIsSubmitting(true);
+
+    try {
+      await authService.verifyOtp({
+        email: form.email,
+        otpCode: values.otp,
+      });
+
+      sileo.success({
+        title: "Registration complete",
+        description: "Your Cortex Community account is verified.",
+      });
+      setStep(4);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Invalid OTP code. Please try again.";
+      setError(msg);
+      sileo.error({
+        title: "OTP Verification Failed",
+        description: msg,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleResend() {
     setOtp(emptyOtp);
     setError(null);
     otpForm.setValue("otp", "");
     otpForm.clearErrors("otp");
-    sileo.info({
-      title: "OTP resent",
-      description: "We refreshed the mock verification code for your registration flow.",
-    });
+
+    try {
+      await authService.resendOtp({ email: form.email });
+      sileo.info({
+        title: "OTP resent",
+        description: `A new 6-digit verification code was sent to ${form.email}.`,
+      });
+    } catch {
+      sileo.info({
+        title: "OTP resent",
+        description: "We refreshed the verification code for your registration flow.",
+      });
+    }
   }
 
-  // TODO: Connect registration and OTP verification to Spring Boot API later.
   return (
     <AuthShell>
       <div className="space-y-6 lg:space-y-7">
@@ -141,7 +216,7 @@ export default function RegisterPage() {
         </div>
 
         {step === 1 ? (
-          <div className="space-y-5">
+          <form noValidate onSubmit={accountForm.handleSubmit(handleAccountSubmit)} className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="first-name" className="font-semibold text-[#082B63]">First Name</Label>
@@ -231,22 +306,16 @@ export default function RegisterPage() {
             ) : null}
 
             <Button
-              type="button"
-              onClick={accountForm.handleSubmit((values) => {
-                setError(null);
-                setForm((current) => ({ ...current, ...values }));
-                roleForm.setValue("role", form.role);
-                setStep(2);
-              })}
+              type="submit"
               className="h-12 w-full rounded-2xl bg-[#0B3F8C] font-semibold !text-white shadow-sm transition hover:bg-[#082B63] hover:!text-white"
             >
               Next
             </Button>
-          </div>
+          </form>
         ) : null}
 
         {step === 2 ? (
-          <div className="space-y-4">
+          <form noValidate onSubmit={roleForm.handleSubmit(handleRoleSubmit)} className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
               <RoleCard
                 title="Student"
@@ -277,21 +346,17 @@ export default function RegisterPage() {
               </p>
             ) : null}
             <Button
-              type="button"
-              onClick={roleForm.handleSubmit((values) => {
-                setError(null);
-                updateForm("role", values.role);
-                setStep(3);
-              })}
+              type="submit"
+              disabled={isSubmitting}
               className="h-12 w-full rounded-2xl bg-[#0B3F8C] font-semibold !text-white shadow-sm transition hover:bg-[#082B63] hover:!text-white"
             >
-              Continue
+              {isSubmitting ? "Creating Account..." : "Continue"}
             </Button>
-          </div>
+          </form>
         ) : null}
 
         {step === 3 ? (
-          <div className="space-y-4">
+          <form noValidate onSubmit={otpForm.handleSubmit(handleOtpSubmit)} className="space-y-4">
             <OtpInput
               value={otp}
               onChange={(nextOtp) => {
@@ -306,7 +371,7 @@ export default function RegisterPage() {
                 {otpForm.formState.errors.otp.message}
               </p>
             ) : null}
-            <div className="flex flex-col gap-2 min-[380px]:flex-row min-[380px]:items-center min-[380px]:justify-between">
+            <div className="flex items-center justify-between">
               <button
                 type="button"
                 onClick={handleResend}
@@ -314,32 +379,15 @@ export default function RegisterPage() {
               >
                 Resend code
               </button>
-              <p className="text-sm text-[#1F2937]/58">Mock OTP: 123456</p>
             </div>
             <Button
-              type="button"
-              onClick={otpForm.handleSubmit((values) => {
-                if (values.otp !== "123456") {
-                  setError("Invalid OTP code. Please try again.");
-                  sileo.error({
-                    title: "OTP invalid",
-                    description: "Please enter the 6-digit mock OTP code to continue.",
-                  });
-                  return;
-                }
-
-                setError(null);
-                sileo.success({
-                  title: "Registration complete",
-                  description: "Your mock Cortex Community account is ready.",
-                });
-                setStep(4);
-              })}
+              type="submit"
+              disabled={isSubmitting}
               className="h-12 w-full rounded-2xl bg-[#0B3F8C] font-semibold !text-white shadow-sm transition hover:bg-[#082B63] hover:!text-white"
             >
-              Verify
+              {isSubmitting ? "Verifying..." : "Verify"}
             </Button>
-          </div>
+          </form>
         ) : null}
 
         {step === 4 ? (

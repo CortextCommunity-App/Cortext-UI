@@ -112,7 +112,7 @@ type Attendee = {
 const initialMockAttendees: Attendee[] = [
   {
     id: "student-1",
-    name: "Sok Dara (Student)",
+    name: "Sok Dara",
     email: "student@cortex.com",
     phone: "+855 12 345 678",
     registrationDate: "2026-08-20",

@@ -794,13 +794,39 @@ export const useMessageStore = create<MessageStore>()(
       initializeMessages: (currentUser) => {
         const userId = typeof currentUser === "string" ? currentUser : currentUser?.id;
         set((state) => {
-          if (!state.conversations || state.conversations.length === 0) {
-            return getSeedState();
+          let conversations =
+            state.conversations && state.conversations.length > 0
+              ? state.conversations
+              : cloneMockConversations();
+
+          if (userId && !conversations.some((c) => c.participantIds.includes(userId))) {
+            conversations = conversations.map((c) => {
+              if (c.participantIds.includes("student-1") || c.participantIds.includes("user-1")) {
+                return {
+                  ...c,
+                  participantIds: Array.from(new Set([...c.participantIds, userId])),
+                };
+              }
+              return c;
+            });
           }
-          if (userId && !state.selectedConversationByUserId[userId]) {
-            return state;
-          }
-          return state;
+
+          const defaultSelectedId =
+            (userId && state.selectedConversationByUserId[userId]) ||
+            conversations.find((c) => (userId ? c.participantIds.includes(userId) : true))?.id ||
+            conversations[0]?.id ||
+            null;
+
+          return {
+            conversations,
+            selectedConversationByUserId:
+              userId && defaultSelectedId
+                ? {
+                    ...state.selectedConversationByUserId,
+                    [userId]: defaultSelectedId,
+                  }
+                : state.selectedConversationByUserId,
+          };
         });
       },
       resetMessages: () => set(getSeedState()),

@@ -1,7 +1,7 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { QuestionDetailRoute } from "@/components/questions/QuestionDetailRoute";
-import { getCurrentMockUser } from "@/lib/mock-users";
-import { getMockQuestionById } from "@/lib/mock-questions";
 
 type QuestionDetailPageProps = {
   params: Promise<{
@@ -13,21 +13,15 @@ export default async function QuestionDetailPage({
   params,
 }: QuestionDetailPageProps) {
   const { id } = await params;
-  const question = getMockQuestionById(id);
-
+  const cookieStore = await cookies();
+  const token =
+    cookieStore.get("cortex_access_token")?.value ||
+    cookieStore.get("cortex_auth")?.value;
   const session = await auth();
-  const currentUser = getCurrentMockUser(session);
 
-  return (
-    <QuestionDetailRoute
-      questionId={id}
-      initialQuestion={question}
-      currentUser={{
-        id: currentUser.id,
-        fullName: currentUser.fullName,
-        role: currentUser.role,
-        profileImageUrl: currentUser.profileImageUrl,
-      }}
-    />
-  );
+  if (!token && !session?.user) {
+    redirect("/login");
+  }
+
+  return <QuestionDetailRoute questionId={id} />;
 }

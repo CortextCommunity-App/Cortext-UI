@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   buildLeaderboardEntries,
+  type LeaderboardEntry,
   type LeaderboardMetric,
   type LeaderboardRoleFilter,
   type LeaderboardTimeframe,
@@ -44,6 +45,7 @@ import type { MockUser } from "@/lib/mock-users";
 import { mockUsers } from "@/lib/mock-users";
 import { useReputationStore } from "@/store/use-reputation-store";
 import { useTranslation } from "@/providers/TranslationProvider";
+import { profileService, normalizeLeaderboardItem } from "@/services/profile.service";
 import { cn } from "@/lib/utils";
 
 const jetbrainsMono = JetBrains_Mono({
@@ -126,36 +128,73 @@ export function LeaderboardPage({ currentUser }: LeaderboardPageProps) {
   const userStates = useReputationStore((state) => state.userStates);
   const events = useReputationStore((state) => state.events);
 
+  const [liveEntries, setLiveEntries] = useState<LeaderboardEntry[] | null>(null);
+
   useEffect(() => {
     useReputationStore.persist.rehydrate();
   }, []);
 
-  const rankingEntries = useMemo(
-    () =>
-      buildLeaderboardEntries({
-        users: mockUsers,
-        userStates: hasHydrated ? userStates : undefined,
-        events: hasHydrated ? events : undefined,
-        roleFilter,
-        metric,
-        timeframe,
-      }),
-    [events, hasHydrated, metric, roleFilter, timeframe, userStates],
-  );
+  useEffect(() => {
+    let isCurrent = true;
+    async function fetchLeaderboard() {
+      try {
+        const payload = await profileService.getLeaderboard({
+          timeframe,
+          role: roleFilter === "all" ? undefined : roleFilter,
+        });
+        const items = Array.isArray(payload)
+          ? payload
+          : Array.isArray(payload?.content)
+          ? payload.content
+          : [];
+        if (items.length > 0 && isCurrent) {
+          const normalized = (items as import("@/services/profile.service").RawLeaderboardItem[]).map((item, idx) => normalizeLeaderboardItem(item, idx));
+          setLiveEntries(normalized);
+        }
+      } catch (err) {
+        console.warn("Spring Boot GET /api/v1/leaderboard warning:", err);
+      }
+    }
+    fetchLeaderboard();
+    return () => {
+      isCurrent = false;
+    };
+  }, [timeframe, roleFilter]);
 
-  const visibleEntries = useMemo(
-    () =>
-      buildLeaderboardEntries({
-        users: mockUsers,
-        userStates: hasHydrated ? userStates : undefined,
-        events: hasHydrated ? events : undefined,
-        roleFilter,
-        metric,
-        timeframe,
-        searchQuery: deferredSearchQuery,
-      }),
-    [deferredSearchQuery, events, hasHydrated, metric, roleFilter, timeframe, userStates],
-  );
+  const rankingEntries = useMemo(() => {
+    if (liveEntries && liveEntries.length > 0) {
+      return liveEntries;
+    }
+    return buildLeaderboardEntries({
+      users: mockUsers,
+      userStates: hasHydrated ? userStates : undefined,
+      events: hasHydrated ? events : undefined,
+      roleFilter,
+      metric,
+      timeframe,
+    });
+  }, [events, hasHydrated, liveEntries, metric, roleFilter, timeframe, userStates]);
+
+  const visibleEntries = useMemo(() => {
+    if (liveEntries && liveEntries.length > 0) {
+      if (!deferredSearchQuery.trim()) return liveEntries;
+      const q = deferredSearchQuery.toLowerCase();
+      return liveEntries.filter(
+        (e) =>
+          e.user.fullName.toLowerCase().includes(q) ||
+          e.user.username.toLowerCase().includes(q)
+      );
+    }
+    return buildLeaderboardEntries({
+      users: mockUsers,
+      userStates: hasHydrated ? userStates : undefined,
+      events: hasHydrated ? events : undefined,
+      roleFilter,
+      metric,
+      timeframe,
+      searchQuery: deferredSearchQuery,
+    });
+  }, [deferredSearchQuery, events, hasHydrated, liveEntries, metric, roleFilter, timeframe, userStates]);
 
   const topThreeEntries = rankingEntries.slice(0, 3);
   const remainingEntries = visibleEntries;

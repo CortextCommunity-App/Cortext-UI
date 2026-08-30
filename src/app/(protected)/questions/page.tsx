@@ -1,19 +1,19 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { QuestionsFeed } from "@/components/questions/QuestionsFeed";
-import { getCurrentMockUser } from "@/lib/mock-users";
 
 export default async function QuestionsPage() {
+  const cookieStore = await cookies();
+  const token =
+    cookieStore.get("cortex_access_token")?.value ||
+    cookieStore.get("cortex_auth")?.value;
   const session = await auth();
-  const currentUser = getCurrentMockUser(session);
 
-  return (
-    <QuestionsFeed
-      currentUser={{
-        id: currentUser.id,
-        fullName: currentUser.fullName,
-        role: currentUser.role,
-        stats: currentUser.stats,
-      }}
-    />
-  );
+  if (!token && !session?.user) {
+    redirect("/login");
+  }
+
+  return <QuestionsFeed />;
 }
+

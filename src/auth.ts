@@ -1,6 +1,18 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import { findMockUserByCredentials } from "@/lib/mock-users";
+import type { UserRole } from "@/types/auth";
+
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "http://localhost:8080/api/v1";
+
+function normalizeUserRole(role: unknown): UserRole {
+  const r = String(role ?? "").toLowerCase();
+  if (r.includes("admin")) return "admin";
+  if (r.includes("instructor")) return "instructor";
+  return "student";
+}
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   secret: process.env.AUTH_SECRET ?? "cortex-community-dev-secret",
@@ -17,27 +29,54 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        const email = String(credentials?.email ?? "");
+        const email = String(credentials?.email ?? "").trim();
         const password = String(credentials?.password ?? "");
 
-        // TODO: Replace mock credential lookup with Spring Boot API call later.
-        // Expected future backend:
-        // POST /api/auth/login
-        // Response: { user: { id, name, email, role }, accessToken, refreshToken }
-        const user = findMockUserByCredentials(email, password);
+        try {
+          const res = await fetch(`${API_BASE_URL}/auth/login`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ email, password }),
+          });
 
-        if (!user) {
+          if (!res.ok) {
+            return null;
+          }
+
+          const responseData = await res.json();
+          const authData = responseData?.payload || responseData?.data || responseData;
+
+          if (!authData || !authData.user) {
+            return null;
+          }
+
+          const user = authData.user;
+          const fullName =
+            [user.firstName, user.lastName].filter(Boolean).join(" ") ||
+            user.username ||
+            user.name ||
+            email;
+
+          const mappedRole: UserRole = normalizeUserRole(user.role);
+
+          return {
+            id: String(user.id),
+            name: fullName,
+            email: user.email,
+            role: mappedRole,
+            image: user.avatarUrl || user.image || null,
+            title:
+              user.title ||
+              (mappedRole === "admin"
+                ? "Platform Administrator"
+                : "Community Member"),
+          };
+        } catch (error) {
+          console.error("Spring Boot API authentication failure in NextAuth authorize:", error);
           return null;
         }
-
-        return {
-          id: user.id,
-          name: user.fullName,
-          email: user.email,
-          role: user.role,
-          image: user.profileImageUrl || null,
-          title: user.title,
-        };
       },
     }),
   ],

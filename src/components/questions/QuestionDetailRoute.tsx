@@ -1,62 +1,66 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, Question } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type { MockQuestion } from "@/lib/mock-questions";
-import type { MockUser } from "@/lib/mock-users";
 import { QuestionDetailView } from "@/components/questions/QuestionDetailView";
-import { mockQuestions } from "@/lib/mock-questions";
-import { findQuestionById, useQuestionStore } from "@/store/use-question-store";
+import { questionService, normalizeBackendQuestion } from "@/services/question.service";
 
 type QuestionDetailRouteProps = {
   questionId: string;
-  initialQuestion: MockQuestion | null;
-  currentUser: Pick<MockUser, "id" | "fullName" | "role" | "profileImageUrl">;
 };
 
-export function QuestionDetailRoute({
-  questionId,
-  initialQuestion,
-  currentUser,
-}: QuestionDetailRouteProps) {
-  const persistedQuestions = useQuestionStore((state) => state.questions);
-  const deletedQuestionIds = useQuestionStore((state) => state.deletedQuestionIds);
-  const hasHydrated = useQuestionStore((state) => state.hasHydrated);
+export function QuestionDetailRoute({ questionId }: QuestionDetailRouteProps) {
+  const [question, setQuestion] = useState<MockQuestion | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    useQuestionStore.persist.rehydrate();
-  }, []);
-
-  const isHydrated = hasHydrated || Boolean(initialQuestion);
-  const question = useMemo(() => {
-    if (!isHydrated) {
-      return null;
+    let isCurrent = true;
+    async function fetchQuestion() {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const payload = await questionService.getQuestionById(questionId);
+        if (isCurrent) {
+          if (payload) {
+            setQuestion(normalizeBackendQuestion(payload));
+          } else {
+            setQuestion(null);
+          }
+        }
+      } catch (err) {
+        if (isCurrent) {
+          setError(err instanceof Error ? err.message : "Failed to load question.");
+        }
+      } finally {
+        if (isCurrent) setIsLoading(false);
+      }
     }
 
-    if (deletedQuestionIds?.includes(questionId)) {
-      return null;
-    }
+    fetchQuestion();
+    return () => {
+      isCurrent = false;
+    };
+  }, [questionId]);
 
-    return findQuestionById(questionId, persistedQuestions, mockQuestions, deletedQuestionIds) ?? initialQuestion;
-  }, [deletedQuestionIds, initialQuestion, isHydrated, persistedQuestions, questionId]);
-
-  if (!isHydrated) {
+  if (isLoading) {
     return (
       <Card className="rounded-2xl border border-[#E9EEF5] bg-white py-0 shadow-sm ring-0">
         <CardContent className="px-5 py-8">
           <div className="flex items-center gap-3 text-sm text-[#1F2937]/68">
-            <Question size={18} className="text-[#1E73BE]" />
-            Loading question...
+            <Question size={18} className="text-[#1E73BE] animate-spin" />
+            Loading discussion thread...
           </div>
         </CardContent>
       </Card>
     );
   }
 
-  if (!question) {
+  if (error || !question) {
     return (
       <div className="w-full max-w-none space-y-5">
         <Button
@@ -74,7 +78,7 @@ export function QuestionDetailRoute({
           <CardContent className="px-5 py-8">
             <h1 className="text-2xl font-semibold text-[#082B63]">Question not found</h1>
             <p className="mt-2 max-w-2xl text-sm leading-7 text-[#1F2937]/68">
-              The question you are looking for does not exist or is not available yet.
+              {error || "The question you are looking for does not exist or has been removed."}
             </p>
             <div className="mt-5">
               <Button asChild className="h-10 rounded-xl bg-[#0B3F8C] px-4 text-white hover:bg-[#082B63]">
@@ -89,11 +93,5 @@ export function QuestionDetailRoute({
     );
   }
 
-  return (
-    <QuestionDetailView
-      key={question.id}
-      question={question}
-      currentUser={currentUser}
-    />
-  );
+  return <QuestionDetailView key={question.id} question={question} />;
 }

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import axios from "axios";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, WarningCircle } from "@phosphor-icons/react";
 import { useForm } from "react-hook-form";
@@ -14,16 +15,38 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { loginSchema, type LoginInput } from "@/lib/validations/auth";
-import { loginWithCredentials } from "@/services/auth.service";
+import { useAuthStore } from "@/store/useAuthStore";
+
+import type { UserSummary } from "@/types/api.types";
+
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "http://localhost:8080/api/v1";
+
+function saveClientAuthSession(token: string, user: UserSummary) {
+  if (typeof document !== "undefined") {
+    document.cookie = `cortex_access_token=${encodeURIComponent(token)}; path=/; max-age=86400; SameSite=Lax`;
+    document.cookie = `cortex_auth=true; path=/; max-age=86400; SameSite=Lax`;
+  }
+  if (typeof window !== "undefined") {
+    localStorage.setItem("cortex_access_token", token);
+    localStorage.setItem("cortex_auth_token", token);
+    localStorage.setItem("cortex_user", JSON.stringify(user));
+  }
+  useAuthStore.getState().setAuth(user, token);
+}
 
 export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [serverError, setServerError] = useState("");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
@@ -47,26 +70,131 @@ export default function LoginPage() {
   }
 
   const onSubmit = handleSubmit(async (values) => {
-    setServerError("");
+    setIsLoading(true);
+    setErrorMessage(null);
 
-    const result = await loginWithCredentials(values);
+    try {
+      const response = await axios.post(
+        `${API_BASE_URL}/auth/login`,
+        {
+          email: values.email.trim(),
+          password: values.password,
+        },
+        {
+          headers: { "Content-Type": "application/json" },
+          withCredentials: true,
+        }
+      );
 
-    if (!result.success || !result.redirectTo) {
-      setServerError(result.message);
-      sileo.error({
-        title: "Login failed",
-        description: result.message,
+      const body = response.data;
+
+      // Support both 'payload' (Spring Boot envelope) and 'data' as well as flat object keys
+      const token =
+        body?.payload?.accessToken ||
+        body?.data?.accessToken ||
+        body?.payload?.token ||
+        body?.data?.token ||
+        body?.payload?.access_token ||
+        body?.data?.access_token ||
+        body?.payload?.jwt ||
+        body?.data?.jwt ||
+        body?.accessToken ||
+        body?.token ||
+        body?.access_token ||
+        body?.jwt;
+
+      const rawUser =
+        body?.payload?.user ||
+        body?.data?.user ||
+        body?.payload?.userInfo ||
+        body?.data?.userInfo ||
+        body?.user ||
+        body?.payload ||
+        body?.data;
+
+      if (!token) {
+        console.error("Backend response payload:", body);
+        throw new Error(
+          "Authentication succeeded but no access token was found in the response envelope."
+        );
+      }
+
+      // Construct user summary
+      const rawRole =
+        rawUser?.role ||
+        rawUser?.authorities?.[0]?.authority ||
+        rawUser?.roles?.[0] ||
+        "STUDENT";
+
+      const user: UserSummary = {
+        id: String(rawUser?.id || rawUser?.userId || "user-1"),
+        firstName:
+          rawUser?.firstName ||
+          (typeof rawUser?.name === "string" ? rawUser.name.split(" ")[0] : "") ||
+          rawUser?.username ||
+          "User",
+        lastName:
+          rawUser?.lastName ||
+          (typeof rawUser?.name === "string"
+            ? rawUser.name.split(" ").slice(1).join(" ")
+            : "") ||
+          "",
+        username:
+          rawUser?.username ||
+          (typeof rawUser?.email === "string"
+            ? rawUser.email.split("@")[0]
+            : "user"),
+        email: rawUser?.email || values.email.trim(),
+        role:
+          (String(rawRole).toUpperCase().replace("ROLE_", "") as
+            | "STUDENT"
+            | "INSTRUCTOR"
+            | "ADMIN") || "STUDENT",
+      };
+
+      // 1. Store JWT token in cookies & local storage
+      saveClientAuthSession(token, user);
+
+      sileo.success({
+        title: "Login successful",
+        description: `Welcome back, ${user.firstName}!`,
       });
-      return;
-    }
 
-    const nextPath = getSafeRedirectPath(callbackUrl) || result.redirectTo || "/questions";
-    sileo.success({
-      title: "Login successful",
-      description: `Redirecting you to ${nextPath.replace("/", "") || "questions"}.`,
-    });
-    router.replace(nextPath);
-    router.refresh();
+      // 2. Smooth Client-Side Replace (No hard page reload or concurrent refresh)
+      const userRole = String(user.role).toUpperCase();
+      const defaultPath =
+        userRole === "ADMIN" || userRole === "ROLE_ADMIN"
+          ? "/admin"
+          : "/questions";
+      const destination = getSafeRedirectPath(callbackUrl) || defaultPath;
+
+      router.replace(destination);
+    } catch (err: unknown) {
+      console.error("Login submission error:", err);
+      const axiosErr = err as {
+        response?: {
+          data?: {
+            message?: string;
+            errors?: Array<{ message?: string } | string>;
+          };
+        };
+        message?: string;
+      };
+
+      const firstError = axiosErr.response?.data?.errors?.[0];
+      const errorMsg =
+        axiosErr.response?.data?.message ||
+        (typeof firstError === "object" ? firstError?.message : firstError) ||
+        axiosErr.message ||
+        "Invalid email or password.";
+
+      setErrorMessage(errorMsg);
+      sileo.error({
+        title: "Login Failed",
+        description: errorMsg,
+      });
+      setIsLoading(false);
+    }
   });
 
   return (
@@ -137,21 +265,21 @@ export default function LoginPage() {
             </Link>
           </div>
 
-          {serverError ? (
+          {errorMessage ? (
             <Card className="rounded-2xl border border-[rgb(245_130_32_/_0.25)] bg-[rgb(245_130_32_/_0.10)] py-0 ring-0">
               <CardContent className="flex items-start gap-3 px-4 py-3 text-sm text-[#B45309]">
                 <WarningCircle size={18} weight="fill" className="mt-0.5 shrink-0 text-[#F58220]" />
-                {serverError}
+                {errorMessage}
               </CardContent>
             </Card>
           ) : null}
 
           <Button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isLoading}
             className="h-12 w-full rounded-2xl bg-[#0B3F8C] font-semibold !text-white shadow-sm transition hover:bg-[#082B63] hover:!text-white"
           >
-            {isSubmitting ? "Logging in..." : "Login"}
+            {isLoading ? "Logging in..." : "Login"}
           </Button>
         </form>
 

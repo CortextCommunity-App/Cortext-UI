@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { JetBrains_Mono } from "next/font/google";
 import { sileo } from "sileo";
@@ -9,10 +9,8 @@ import {
   ArrowLeft,
   ArrowUp,
   BookmarkSimple,
-  CheckCircle,
   NotePencil,
   PaperPlaneTilt,
-  SealCheck,
   ShareNetwork,
   Trash,
   WarningCircle,
@@ -43,13 +41,11 @@ import {
 import { UserAvatar } from "@/components/users/UserAvatar";
 import type { MockAnswer, MockQuestion } from "@/lib/mock-questions";
 import { communityTips, questionTopics } from "@/lib/mock-questions";
-import type { MockUser } from "@/lib/mock-users";
 import { MarkdownPreview } from "@/components/questions/MarkdownPreview";
-import { useNotificationStore } from "@/store/use-notification-store";
-import { useQuestionStore } from "@/store/use-question-store";
-import { useReputationStore } from "@/store/use-reputation-store";
-import { getMockUserByFullName } from "@/lib/mock-users";
+import { AnswerItem } from "@/components/questions/AnswerItem";
+import { useAuthStore } from "@/store/useAuthStore";
 import { cn } from "@/lib/utils";
+import { questionService, normalizeBackendQuestion } from "@/services/question.service";
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
@@ -59,7 +55,6 @@ const jetbrainsMono = JetBrains_Mono({
 
 type QuestionDetailViewProps = {
   question: MockQuestion;
-  currentUser: Pick<MockUser, "id" | "fullName" | "role" | "profileImageUrl">;
 };
 
 type AnswerSortMode = "top" | "newest" | "oldest";
@@ -80,7 +75,7 @@ Key considerations:
 2. Ensure database indexes are properly applied.
 `;
 
-function getRoleLabel(role: MockUser["role"]) {
+function getRoleLabel(role?: string) {
   if (role === "admin") return "Admin";
   if (role === "instructor") return "Instructor";
   return "Student";
@@ -95,6 +90,9 @@ function sortAnswers(answers: MockAnswer[], sortMode: AnswerSortMode) {
     // Accepted and verified answers always float near top
     if (left.isAccepted !== right.isAccepted) {
       return left.isAccepted ? -1 : 1;
+    }
+    if (left.isVerified !== right.isVerified) {
+      return left.isVerified ? -1 : 1;
     }
 
     if (sortMode === "top") {
@@ -112,67 +110,45 @@ function sortAnswers(answers: MockAnswer[], sortMode: AnswerSortMode) {
   });
 }
 
-export function QuestionDetailView({
-  question,
-  currentUser,
-}: QuestionDetailViewProps) {
+export function QuestionDetailView({ question }: QuestionDetailViewProps) {
   const router = useRouter();
-  const addAnswer = useQuestionStore((state) => state.addAnswer);
-  const updateAnswer = useQuestionStore((state) => state.updateAnswer);
-  const deleteAnswer = useQuestionStore((state) => state.deleteAnswer);
-  const deleteQuestion = useQuestionStore((state) => state.deleteQuestion);
-  const acceptAnswer = useQuestionStore((state) => state.acceptAnswer);
-  const unacceptAnswer = useQuestionStore((state) => state.unacceptAnswer);
-  const recordAnswerPosted = useReputationStore((state) => state.recordAnswerPosted);
-  const recordAnswerAccepted = useReputationStore((state) => state.recordAnswerAccepted);
-  const addNotification = useNotificationStore((state) => state.addNotification);
+  const authUser = useAuthStore((state) => state.user);
+
+  const currentUserName = authUser
+    ? `${authUser.firstName || ""} ${authUser.lastName || ""}`.trim() || authUser.username
+    : "Community Member";
+  const currentUserRole = (authUser?.role?.toLowerCase() || "student") as "student" | "instructor" | "admin";
+
+  const isAdmin = currentUserRole === "admin";
+  const isQuestionAuthor =
+    question.isMine ||
+    question.isOwner ||
+    (authUser?.id && question.authorId && String(authUser.id) === String(question.authorId)) ||
+    question.authorName.toLowerCase() === currentUserName.toLowerCase();
+
+  const canEditQuestion = isQuestionAuthor;
+  const canDeleteQuestion = canEditQuestion || isAdmin;
+  const hasEditedQuestion = shouldShowEditedLabel(question.createdAt, question.updatedAt);
 
   // Local state
+  const [answers, setAnswers] = useState<MockAnswer[]>(question.answers);
   const [draftAnswer, setDraftAnswer] = useState(answerStarter);
   const [editorTab, setEditorTab] = useState<"write" | "preview">("write");
   const [draftError, setDraftError] = useState<string | null>(null);
-  const [editingAnswerId, setEditingAnswerId] = useState<string | null>(null);
-  const [editingAnswerContent, setEditingAnswerContent] = useState("");
-  const [editingAnswerError, setEditingAnswerError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSaved, setIsSaved] = useState(question.isSaved);
   const [isUpvoted, setIsUpvoted] = useState(false);
   const [questionUpvotes, setQuestionUpvotes] = useState(question.upvotesCount);
-  const [answerUpvotes, setAnswerUpvotes] = useState<Record<string, number>>({});
-  const [verifiedAnswerIds, setVerifiedAnswerIds] = useState<Record<string, boolean>>(() => {
-    const initial: Record<string, boolean> = {};
-    question.answers.forEach((ans) => {
-      if (ans.authorRole === "Instructor") {
-        initial[ans.id] = true;
-      }
-    });
-    return initial;
-  });
 
   const [questionDeleteOpen, setQuestionDeleteOpen] = useState(false);
   const [answerDeleteId, setAnswerDeleteId] = useState<string | null>(null);
   const [answerSortMode, setAnswerSortMode] = useState<AnswerSortMode>("top");
 
-  useEffect(() => {
-    useReputationStore.persist.rehydrate();
-    useNotificationStore.persist.rehydrate();
-  }, []);
-
-  const answerCount = question.answers.length;
-  const isInstructor =
-    typeof currentUser.role === "string" &&
-    currentUser.role.toLowerCase() === "instructor";
-  const isAdmin =
-    typeof currentUser.role === "string" &&
-    currentUser.role.toLowerCase() === "admin";
-  const isQuestionAuthor =
-    question.isMine || question.isOwner || question.authorName === currentUser.fullName;
-  const canEditQuestion = isQuestionAuthor;
-  const canDeleteQuestion = canEditQuestion || isAdmin;
-  const hasEditedQuestion = shouldShowEditedLabel(question.createdAt, question.updatedAt);
+  const answerCount = answers.length;
 
   const sortedAnswers = useMemo(
-    () => sortAnswers(question.answers, answerSortMode),
-    [answerSortMode, question.answers],
+    () => sortAnswers(answers, answerSortMode),
+    [answerSortMode, answers],
   );
 
   const relatedTopics = useMemo(() => {
@@ -180,48 +156,49 @@ export function QuestionDetailView({
     return questionTopics.filter((topic) => topicSet.has(topic)).slice(0, 5);
   }, [question.tags, question.topic]);
 
-  const questionAuthor = useMemo(
-    () => getMockUserByFullName(question.authorName),
-    [question.authorName],
-  );
+  // Live Refresh handler
+  const refreshLiveQuestion = async () => {
+    try {
+      const liveData = await questionService.getQuestionById(question.id);
+      if (liveData) {
+        const normalized = normalizeBackendQuestion(liveData);
+        setAnswers(normalized.answers);
+        setIsSaved(normalized.isSaved);
+        setQuestionUpvotes(normalized.upvotesCount);
+      }
+    } catch {
+      // Retain current local state on failure
+    }
+  };
 
-  // Upvote question toggle
-  const handleToggleQuestionUpvote = () => {
+  // Upvote question toggle — optimistic + API sync
+  const handleToggleQuestionUpvote = async () => {
     const next = !isUpvoted;
     setIsUpvoted(next);
     setQuestionUpvotes((count) => count + (next ? 1 : -1));
+    try {
+      await questionService.toggleUpvote(question.id);
+    } catch {
+      setIsUpvoted(!next);
+      setQuestionUpvotes((count) => count + (next ? -1 : 1));
+      sileo.error({ title: "Upvote failed", description: "Could not sync upvote with server." });
+    }
   };
 
-  // Upvote answer toggle
-  const handleToggleAnswerUpvote = (answerId: string, baseCount: number) => {
-    const current = answerUpvotes[answerId] ?? baseCount;
-    const isCurrentlyAdded = answerUpvotes[answerId] !== undefined && answerUpvotes[answerId] > baseCount;
-    const nextCount = isCurrentlyAdded ? baseCount : current + 1;
-    setAnswerUpvotes((prev) => ({ ...prev, [answerId]: nextCount }));
-  };
-
-  // Instructor verify toggle
-  const handleToggleVerifyAnswer = (answerId: string) => {
-    const isCurrentlyVerified = verifiedAnswerIds[answerId] ?? false;
-    const next = !isCurrentlyVerified;
-    setVerifiedAnswerIds((prev) => ({ ...prev, [answerId]: next }));
-    sileo.success({
-      title: next ? "Answer Verified" : "Verification Removed",
-      description: next
-        ? "You marked this answer as an instructor-verified technical solution (+15 pts)."
-        : "Instructor endorsement has been removed.",
-    });
-  };
-
-  const handleToggleBookmark = () => {
+  // Bookmark toggle — optimistic + API sync
+  const handleToggleBookmark = async () => {
     const next = !isSaved;
     setIsSaved(next);
     sileo.success({
       title: next ? "Question Bookmarked" : "Bookmark Removed",
-      description: next
-        ? "Question saved to your bookmarks."
-        : "Question has been removed from your saved list.",
+      description: next ? "Question saved to your bookmarks." : "Question removed from your saved list.",
     });
+    try {
+      await questionService.toggleBookmark(question.id, isSaved);
+    } catch {
+      setIsSaved(!next);
+      sileo.error({ title: "Bookmark failed", description: "Could not sync bookmark with server." });
+    }
   };
 
   function resetAnswerComposer() {
@@ -230,160 +207,91 @@ export function QuestionDetailView({
     setEditorTab("write");
   }
 
-  function handleSubmitAnswer() {
+  async function handleSubmitAnswer() {
     const trimmed = draftAnswer.trim();
     if (!trimmed) {
       setDraftError("Write an answer before posting.");
       return;
     }
 
-    const createdAnswer = addAnswer(
-      question.id,
-      {
-        authorName: currentUser.fullName,
-        authorRole: getRoleLabel(currentUser.role),
-        authorAvatarUrl: currentUser.profileImageUrl || undefined,
-        content: trimmed,
-      },
-      question,
-    );
+    setIsSubmitting(true);
+    const optimisticId = `temp-${Date.now()}`;
+    const authorRole = getRoleLabel(currentUserRole);
+    const newAnswer: MockAnswer = {
+      id: optimisticId,
+      authorId: authUser?.id ? String(authUser.id) : undefined,
+      authorName: currentUserName,
+      authorRole: authorRole as "Student" | "Instructor" | "Admin",
+      content: trimmed,
+      createdAt: "Just now",
+      createdAtTimestamp: Date.now(),
+      upvotesCount: 0,
+      isAccepted: false,
+      isVerified: currentUserRole === "instructor" || currentUserRole === "admin",
+      isMine: true,
+    };
 
-    if (!createdAnswer) {
-      sileo.error({
-        title: "Answer not posted",
-        description: "Could not save your answer in the demo store.",
-      });
-      return;
-    }
-
+    setAnswers((prev) => [newAnswer, ...prev]);
     resetAnswerComposer();
     setAnswerSortMode("newest");
-    const rewardSummary = recordAnswerPosted(currentUser.id, question.id, createdAnswer.id);
 
-    rewardSummary.badgesEarned.forEach((badge) => {
-      sileo.success({
-        title: "Badge earned",
-        description: `You unlocked ${badge.name}.`,
-      });
-      addNotification({
-        userId: currentUser.id,
-        type: "badge",
-        title: "Badge earned",
-        description: `You unlocked ${badge.name}.`,
-        targetUrl: "/profile",
-        metadata: { badgeId: badge.id, questionId: question.id },
-      });
-    });
-
-    sileo.success({
-      title: "Answer Posted",
-      description: "Your solution has been added to the discussion thread.",
-    });
-  }
-
-  function startEditAnswer(answer: MockAnswer) {
-    setEditingAnswerId(answer.id);
-    setEditingAnswerContent(answer.content);
-    setEditingAnswerError(null);
-  }
-
-  function cancelAnswerEdit() {
-    setEditingAnswerId(null);
-    setEditingAnswerContent("");
-    setEditingAnswerError(null);
-  }
-
-  function handleSaveEditedAnswer() {
-    if (!editingAnswerId) return;
-    const trimmed = editingAnswerContent.trim();
-    if (!trimmed) {
-      setEditingAnswerError("Answer content cannot be empty.");
-      return;
-    }
-
-    const updatedAnswer = updateAnswer(
-      question.id,
-      editingAnswerId,
-      { content: trimmed },
-      question,
-    );
-
-    if (!updatedAnswer) {
-      sileo.error({
-        title: "Answer not updated",
-        description: "Could not save your answer changes.",
-      });
-      return;
-    }
-
-    cancelAnswerEdit();
-    sileo.success({
-      title: "Answer Updated",
-      description: "Your answer modifications have been saved.",
-    });
-  }
-
-  function handleDeleteAnswer(answerId: string) {
-    const deleted = deleteAnswer(question.id, answerId, question);
-    if (!deleted) {
-      sileo.error({
-        title: "Answer not deleted",
-        description: "Could not remove that answer from the demo discussion.",
-      });
-      return;
-    }
-
-    setAnswerDeleteId(null);
-    if (editingAnswerId === answerId) {
-      cancelAnswerEdit();
-    }
-    sileo.success({
-      title: "Answer Deleted",
-      description: "The answer was removed from this question thread.",
-    });
-  }
-
-  function handleAcceptAnswer(answer: MockAnswer) {
-    const action = answer.isAccepted ? unacceptAnswer : acceptAnswer;
-    const updatedAnswer = action(question.id, answer.id, question);
-    if (!updatedAnswer) {
-      sileo.error({
-        title: "Status not updated",
-        description: "Could not update the accepted answer status.",
-      });
-      return;
-    }
-
-    if (!answer.isAccepted) {
-      const answerAuthor = getMockUserByFullName(answer.authorName);
-      if (answerAuthor) {
-        const rewardSummary = recordAnswerAccepted(answerAuthor.id, question.id, answer.id);
-        if (rewardSummary.awarded && answerAuthor.id === currentUser.id) {
-          sileo.success({
-            title: "Reputation Updated",
-            description: "You earned 10 points for an accepted answer.",
-          });
-        }
+    try {
+      const res = await questionService.addAnswer(question.id, { content: trimmed });
+      if (res?.id) {
+        setAnswers((prev) =>
+          prev.map((a) => (a.id === optimisticId ? { ...a, id: String(res.id) } : a))
+        );
       }
+      sileo.success({
+        title: "Answer Posted",
+        description: "Your solution has been added to the discussion thread.",
+      });
+      refreshLiveQuestion();
+    } catch {
+      sileo.error({
+        title: "Failed to Post Answer",
+        description: "Could not sync your answer with the server. Please try again.",
+      });
+    } finally {
+      setIsSubmitting(false);
     }
-
-    sileo.success({
-      title: answer.isAccepted ? "Accepted Status Removed" : "Answer Accepted",
-      description: answer.isAccepted
-        ? "This answer is no longer marked as the accepted solution."
-        : "You accepted this answer as the correct solution.",
-    });
   }
 
-  function handleDeleteQuestion() {
-    deleteQuestion(question.id);
+  async function handleDeleteAnswer(answerId: string) {
+    const previous = answers;
+    setAnswers((prev) => prev.filter((a) => a.id !== answerId));
+    setAnswerDeleteId(null);
+
+    try {
+      await questionService.deleteAnswer(answerId);
+      sileo.success({
+        title: "Answer Deleted",
+        description: "The answer was removed from this question thread.",
+      });
+    } catch {
+      setAnswers(previous);
+      sileo.error({
+        title: "Delete Failed",
+        description: "Could not delete answer from server.",
+      });
+    }
+  }
+
+  async function handleDeleteQuestion() {
     setQuestionDeleteOpen(false);
-    sileo.success({
-      title: "Question Deleted",
-      description: "The question was removed from the community feed.",
-    });
-    router.replace("/questions");
-    router.refresh();
+    try {
+      await questionService.deleteQuestion(question.id);
+      sileo.success({
+        title: "Question Deleted",
+        description: "The question was removed from the community feed.",
+      });
+      router.replace("/questions");
+    } catch {
+      sileo.error({
+        title: "Delete Failed",
+        description: "Could not delete question from server.",
+      });
+    }
   }
 
   return (
@@ -405,7 +313,7 @@ export function QuestionDetailView({
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
         <main className="min-w-0">
-          {/* ── Task 1: Top Primary Question Card ───────────────── */}
+          {/* Top Primary Question Card */}
           <div className="bg-white/90 backdrop-blur-xl border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] mb-6 relative overflow-hidden">
             {/* Title */}
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#082B63] leading-tight mb-3">
@@ -414,36 +322,18 @@ export function QuestionDetailView({
 
             {/* Author Meta Row */}
             <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-500 mb-5">
-              {questionAuthor ? (
-                <Link
-                  href={`/users/${questionAuthor.username}`}
-                  className="flex items-center gap-2 hover:opacity-90 transition-opacity"
-                >
-                  <UserAvatar
-                    name={question.authorName}
-                    imageUrl={question.authorAvatarUrl}
-                    size="sm"
-                    className="h-6 w-6 ring-1 ring-slate-200"
-                    fallbackClassName="text-[10px] font-bold"
-                  />
-                  <span className="font-semibold text-slate-800 hover:text-blue-600 transition-colors">
-                    {question.authorName}
-                  </span>
-                </Link>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <UserAvatar
-                    name={question.authorName}
-                    imageUrl={question.authorAvatarUrl}
-                    size="sm"
-                    className="h-6 w-6 ring-1 ring-slate-200"
-                    fallbackClassName="text-[10px] font-bold"
-                  />
-                  <span className="font-semibold text-slate-800">
-                    {question.authorName}
-                  </span>
-                </div>
-              )}
+              <div className="flex items-center gap-2">
+                <UserAvatar
+                  name={question.authorName}
+                  imageUrl={question.authorAvatarUrl}
+                  size="sm"
+                  className="h-6 w-6 ring-1 ring-slate-200"
+                  fallbackClassName="text-[10px] font-bold"
+                />
+                <span className="font-semibold text-slate-800">
+                  {question.authorName}
+                </span>
+              </div>
 
               <Badge
                 variant="secondary"
@@ -498,7 +388,6 @@ export function QuestionDetailView({
             {/* Action Bar */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                {/* Landing Page Style Upvote Button */}
                 <button
                   type="button"
                   onClick={handleToggleQuestionUpvote}
@@ -514,7 +403,6 @@ export function QuestionDetailView({
                   <span>{questionUpvotes} {questionUpvotes === 1 ? "vote" : "votes"}</span>
                 </button>
 
-                {/* Bookmark Toggle */}
                 <Button
                   type="button"
                   variant="ghost"
@@ -531,7 +419,6 @@ export function QuestionDetailView({
                   <span>{isSaved ? "Saved" : "Save"}</span>
                 </Button>
 
-                {/* Share Link */}
                 <Button
                   type="button"
                   variant="ghost"
@@ -550,7 +437,6 @@ export function QuestionDetailView({
                 </Button>
               </div>
 
-              {/* Author & Admin Action Buttons */}
               {canDeleteQuestion && (
                 <div className="flex items-center gap-1">
                   {canEditQuestion && (
@@ -572,18 +458,18 @@ export function QuestionDetailView({
                     variant="ghost"
                     size="sm"
                     onClick={() => setQuestionDeleteOpen(true)}
-                    className="h-8 px-2.5 text-xs font-mono text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
+                    className="h-8 px-2.5 text-xs font-mono text-rose-600 hover:bg-rose-50 rounded-xl transition-colors font-medium"
                     aria-label="Delete question"
                   >
                     <Trash size={15} className="mr-1" />
-                    <span>Delete</span>
+                    <span>{isAdmin && !isQuestionAuthor ? "Moderate / Delete" : "Delete"}</span>
                   </Button>
                 </div>
               )}
             </div>
           </div>
 
-          {/* ── Task 2: Answers Section Header ──────────────────── */}
+          {/* Answers Section Header */}
           <div id="answers-section" className="space-y-4 mb-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pt-2">
               <div className="flex items-center gap-2">
@@ -592,7 +478,6 @@ export function QuestionDetailView({
                 </h2>
               </div>
 
-              {/* Sort Dropdown & Pills */}
               <div className="flex items-center gap-2">
                 <div className="hidden sm:flex rounded-xl bg-slate-100 p-1">
                   {[
@@ -635,251 +520,29 @@ export function QuestionDetailView({
               </div>
             </div>
 
-            {/* ── Task 3: Answer Cards List ─────────────────────── */}
+            {/* Answer Cards List using AnswerItem */}
             <div className="space-y-4">
               {sortedAnswers.length > 0 ? (
-                sortedAnswers.map((answer) => {
-                  const answerAuthor = getMockUserByFullName(answer.authorName);
-                  const isAnswerAuthor =
-                    answer.isOwner || answer.isMine || answer.authorName === currentUser.fullName;
-                  const canEditAnswer = isAnswerAuthor || isAdmin;
-                  const hasEditedAnswer = shouldShowEditedLabel(answer.createdAt, answer.updatedAt);
-                  const isVerified = verifiedAnswerIds[answer.id] || answer.authorRole === "Instructor";
-                  const isAccepted = Boolean(answer.isAccepted);
-                  const upvoteCount = answerUpvotes[answer.id] ?? answer.upvotesCount;
-                  const isAnswerUpvoted = answerUpvotes[answer.id] !== undefined && answerUpvotes[answer.id] > answer.upvotesCount;
-
-                  return (
-                    <div
-                      key={answer.id}
-                      className={cn(
-                        "rounded-2xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] backdrop-blur-xl relative transition-all duration-200",
-                        isVerified
-                          ? "bg-white/95 border-2 border-blue-500/40 ring-1 ring-blue-500/20"
-                          : isAccepted
-                            ? "bg-white/95 border-2 border-emerald-500/40 ring-1 ring-emerald-500/20"
-                            : "bg-white/90 border border-slate-200/80",
-                      )}
-                    >
-                      {/* Highlight Top Status Badges */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {/* Verified Instructor Answer Badge */}
-                          {isVerified && (
-                            <span className="bg-blue-600 text-white font-mono text-xs font-semibold px-3 py-1 rounded-full shadow-xs inline-flex items-center gap-1.5">
-                              <SealCheck size={14} weight="fill" />
-                              <span>Verified Instructor Answer</span>
-                            </span>
-                          )}
-
-                          {/* Student Accepted Answer Badge */}
-                          {isAccepted && (
-                            <span className="bg-emerald-600 text-white font-mono text-xs font-semibold px-3 py-1 rounded-full shadow-xs inline-flex items-center gap-1.5">
-                              <CheckCircle size={14} weight="fill" />
-                              <span>Accepted Solution</span>
-                            </span>
-                          )}
-                        </div>
-
-                        <span className={cn("font-mono text-xs text-slate-400", jetbrainsMono.className)}>
-                          {answer.createdAt}
-                        </span>
-                      </div>
-
-                      {/* Author Header Row */}
-                      <div className="flex items-center justify-between mb-4">
-                        <div className="flex items-center gap-3">
-                          {answerAuthor ? (
-                            <Link href={`/users/${answerAuthor.username}`} className="transition hover:opacity-90">
-                              <UserAvatar
-                                name={answer.authorName}
-                                imageUrl={answer.authorAvatarUrl}
-                                size="md"
-                                className="h-10 w-10 ring-1 ring-slate-200"
-                                fallbackClassName="text-xs font-bold"
-                              />
-                            </Link>
-                          ) : (
-                            <UserAvatar
-                              name={answer.authorName}
-                              imageUrl={answer.authorAvatarUrl}
-                              size="md"
-                              className="h-10 w-10 ring-1 ring-slate-200"
-                              fallbackClassName="text-xs font-bold"
-                            />
-                          )}
-
-                          <div>
-                            <div className="flex items-center gap-2">
-                              {answerAuthor ? (
-                                <Link
-                                  href={`/users/${answerAuthor.username}`}
-                                  className="font-semibold text-sm text-[#082B63] hover:text-blue-600 transition-colors"
-                                >
-                                  {answer.authorName}
-                                </Link>
-                              ) : (
-                                <p className="font-semibold text-sm text-[#082B63]">{answer.authorName}</p>
-                              )}
-
-                              <Badge
-                                variant="secondary"
-                                className={cn(
-                                  "rounded-md px-1.5 py-0 text-[10px] font-mono font-medium capitalize",
-                                  answer.authorRole === "Instructor"
-                                    ? "bg-amber-50 text-amber-700 border border-amber-200/60"
-                                    : "bg-indigo-50 text-indigo-700 border border-indigo-200/60",
-                                  jetbrainsMono.className,
-                                )}
-                              >
-                                {answer.authorRole}
-                              </Badge>
-                            </div>
-
-                            {hasEditedAnswer && (
-                              <p className={cn("text-[11px] font-mono text-slate-400 mt-0.5", jetbrainsMono.className)}>
-                                edited {answer.updatedAt}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Answer Body / Inline Edit Mode */}
-                      {editingAnswerId === answer.id ? (
-                        <div className="space-y-3 mb-4">
-                          <textarea
-                            value={editingAnswerContent}
-                            onChange={(e) => setEditingAnswerContent(e.target.value)}
-                            rows={8}
-                            className="w-full rounded-xl border border-slate-200 bg-white p-3.5 font-mono text-xs text-slate-800 shadow-2xs focus:border-blue-600 focus:outline-none"
-                          />
-                          {editingAnswerError && (
-                            <p className="text-xs font-medium text-rose-600">{editingAnswerError}</p>
-                          )}
-                          <div className="flex justify-end gap-2">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={cancelAnswerEdit}
-                              className="rounded-xl text-xs"
-                            >
-                              Cancel
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={handleSaveEditedAnswer}
-                              className="rounded-xl bg-blue-600 text-white hover:bg-blue-700 text-xs"
-                            >
-                              Save Answer
-                            </Button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="text-[14px] leading-relaxed text-slate-800 mb-5">
-                          <MarkdownPreview source={answer.content} className="bg-transparent" />
-                        </div>
-                      )}
-
-                      <Separator className="my-3.5 bg-slate-100" />
-
-                      {/* Card Action Bar */}
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        {/* Left: Upvote tally */}
-                        <button
-                          type="button"
-                          onClick={() => handleToggleAnswerUpvote(answer.id, answer.upvotesCount)}
-                          className={cn(
-                            "rounded-xl px-3 py-1.5 font-mono text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer border",
-                            isAnswerUpvoted
-                              ? "bg-orange-50 text-orange-600 border-orange-300 font-bold shadow-2xs"
-                              : "bg-slate-50 hover:bg-orange-50 text-slate-700 hover:text-orange-600 border-slate-200 hover:border-orange-200",
-                            jetbrainsMono.className,
-                          )}
-                        >
-                          <ArrowUp size={13} className={cn(isAnswerUpvoted ? "text-orange-600" : "text-slate-500")} />
-                          <span>{upvoteCount} votes</span>
-                        </button>
-
-                        {/* Right: Role-based actions */}
-                        <div className="flex flex-wrap items-center gap-2">
-                          {/* Question Author: Mark as Accepted */}
-                          {isQuestionAuthor && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleAcceptAnswer(answer)}
-                              className={cn(
-                                "h-8 px-2.5 rounded-xl text-xs font-mono font-medium transition-colors",
-                                isAccepted
-                                  ? "text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50"
-                                  : "text-slate-500 hover:text-slate-800 hover:bg-slate-100",
-                                jetbrainsMono.className,
-                              )}
-                            >
-                              <CheckCircle size={14} weight={isAccepted ? "fill" : "regular"} className="mr-1" />
-                              <span>{isAccepted ? "Unmark accepted" : "Mark as Accepted"}</span>
-                            </Button>
-                          )}
-
-                          {/* Instructor: Verify Answer Toggle */}
-                          {isInstructor && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleToggleVerifyAnswer(answer.id)}
-                              className={cn(
-                                "h-8 px-2.5 rounded-xl text-xs font-mono font-medium transition-colors",
-                                isVerified
-                                  ? "text-blue-700 hover:text-blue-800 hover:bg-blue-50"
-                                  : "text-slate-500 hover:text-slate-800 hover:bg-slate-100",
-                                jetbrainsMono.className,
-                              )}
-                            >
-                              <SealCheck size={14} weight={isVerified ? "fill" : "regular"} className="mr-1 text-blue-600" />
-                              <span>{isVerified ? "Unverify" : "Verify Answer"}</span>
-                            </Button>
-                          )}
-
-                          {/* Answer Author / Admin: Edit & Delete */}
-                          {canEditAnswer && (
-                            <>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() =>
-                                  editingAnswerId === answer.id
-                                    ? cancelAnswerEdit()
-                                    : startEditAnswer(answer)
-                                }
-                                className="h-8 px-2 text-xs font-mono text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-colors"
-                              >
-                                <NotePencil size={14} className="mr-1" />
-                                <span>{editingAnswerId === answer.id ? "Cancel" : "Edit"}</span>
-                              </Button>
-
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setAnswerDeleteId(answer.id)}
-                                className="h-8 px-2 text-xs font-mono text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
-                              >
-                                <Trash size={14} className="mr-1" />
-                                <span>Delete</span>
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })
+                sortedAnswers.map((answer) => (
+                  <AnswerItem
+                    key={answer.id}
+                    answer={answer}
+                    questionAuthorId={question.authorId}
+                    questionAuthorName={question.authorName}
+                    currentUser={
+                      authUser
+                        ? {
+                            id: authUser.id,
+                            fullName: `${authUser.firstName || ""} ${authUser.lastName || ""}`.trim() || authUser.username,
+                            username: authUser.username,
+                            role: authUser.role,
+                          }
+                        : null
+                    }
+                    onRefresh={refreshLiveQuestion}
+                    onDeleteRequest={(id) => setAnswerDeleteId(id)}
+                  />
+                ))
               ) : (
                 <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center">
                   <p className="text-sm font-semibold text-slate-700">No answers yet</p>
@@ -891,9 +554,8 @@ export function QuestionDetailView({
             </div>
           </div>
 
-          {/* ── Task 5: "Write an Answer" Editor ────────────────── */}
+          {/* Write an Answer Editor */}
           <div className="bg-white/90 backdrop-blur-xl border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
-            {/* Header */}
             <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <h3 className="text-lg font-bold text-slate-900">
@@ -904,7 +566,6 @@ export function QuestionDetailView({
                 </span>
               </div>
 
-              {/* Landing Page Style Write / Preview Tab Switcher */}
               <div className="bg-slate-100/80 p-1 rounded-xl border border-slate-200/60 flex items-center gap-1">
                 <button
                   type="button"
@@ -937,7 +598,6 @@ export function QuestionDetailView({
               </div>
             </div>
 
-            {/* Editor Textarea or Live Preview */}
             <div className="space-y-4">
               {editorTab === "write" ? (
                 <div>
@@ -965,27 +625,26 @@ export function QuestionDetailView({
                 </div>
               )}
 
-              {/* Submit Row */}
               <div className="flex items-center justify-between pt-2">
                 <p className={cn("text-[11px] font-mono text-slate-400 hidden sm:block", jetbrainsMono.className)}>
                   Tip: Use ```language for syntax highlighted code blocks
                 </p>
                 <button
                   type="button"
+                  disabled={isSubmitting}
                   onClick={handleSubmitAnswer}
-                  className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm hover:shadow transition-all inline-flex items-center gap-2 cursor-pointer active:scale-[0.98] ml-auto text-sm"
+                  className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm hover:shadow transition-all inline-flex items-center gap-2 cursor-pointer active:scale-[0.98] ml-auto text-sm disabled:opacity-50"
                 >
                   <PaperPlaneTilt size={16} weight="fill" />
-                  <span>Post Answer</span>
+                  <span>{isSubmitting ? "Posting..." : "Post Answer"}</span>
                 </button>
               </div>
             </div>
           </div>
         </main>
 
-        {/* ── Right Sidebar ───────────────────────────────────── */}
+        {/* Right Sidebar */}
         <aside className="hidden lg:block min-w-0 space-y-6">
-          {/* Related Topics */}
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
             <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-slate-700 mb-3">
               Related Topics
@@ -1005,7 +664,6 @@ export function QuestionDetailView({
             </div>
           </div>
 
-          {/* Community Tips */}
           <div className="rounded-2xl border border-amber-200/60 bg-amber-50/60 p-5">
             <div className="flex items-start gap-2.5">
               <Sparkle size={18} weight="fill" className="shrink-0 mt-0.5 text-amber-600" />
@@ -1084,3 +742,5 @@ export function QuestionDetailView({
     </div>
   );
 }
+
+export default QuestionDetailView;

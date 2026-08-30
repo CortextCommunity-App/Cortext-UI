@@ -60,15 +60,16 @@ For documentation-only tasks, do not modify application code. Static checks are 
 
 There is currently no `src/hooks` directory.
 
+## Primary Integration Directive
+
+All UI components MUST fetch and mutate live data via the Spring Boot REST API (`http://localhost:8080/api/v1`). Hardcoded mock data, mock arrays, and mock stores are strictly prohibited and must be progressively replaced with typed REST API services.
+
 ## Do Not Change Without Explicit Approval
 
 - Do not rebuild the project from scratch.
 - Do not change public URLs or route groups.
-- Do not replace mock auth with Spring Boot.
-- Do not connect a backend, database, API routes, server actions, or WebSocket.
 - Do not replace Zustand.
 - Do not replace Sileo.
-- Do not replace mock data.
 - Do not move Profile or Settings into the sidebar.
 - Do not add dashboards for Student or Instructor.
 - Do not allow Admin registration in the public registration flow.

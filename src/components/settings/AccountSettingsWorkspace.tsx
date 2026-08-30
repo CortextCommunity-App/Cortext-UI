@@ -32,6 +32,7 @@ import { UserAvatar } from "@/components/users/UserAvatar";
 import { ChangePasswordForm } from "./ChangePasswordForm";
 import type { MockUser } from "@/lib/mock-users";
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/store/useAuthStore";
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
@@ -125,6 +126,13 @@ export function AccountSettingsWorkspace({ initialUser }: AccountSettingsWorkspa
     });
   }
 
+  const authUser = useAuthStore((s) => s.user);
+
+  const initialFullName = authUser
+    ? `${authUser.firstName || ""} ${authUser.lastName || ""}`.trim() || authUser.username
+    : initialUser.fullName;
+  const initialUsername = authUser?.username || initialUser.username;
+
   const {
     register,
     handleSubmit,
@@ -132,8 +140,8 @@ export function AccountSettingsWorkspace({ initialUser }: AccountSettingsWorkspa
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
-      fullName: initialUser.fullName,
-      username: initialUser.username,
+      fullName: initialFullName,
+      username: initialUsername,
       title: initialUser.title || "",
       bio: initialUser.bio || "",
       university: initialUser.university || "",
@@ -161,10 +169,21 @@ export function AccountSettingsWorkspace({ initialUser }: AccountSettingsWorkspa
     setSkills((prev) => prev.filter((s) => s !== skillToRemove));
   }
 
-  async function onSaveProfile() {
+  async function onSaveProfile(values: ProfileFormValues) {
     setIsSavingProfile(true);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 800));
+      if (authUser) {
+        const parts = values.fullName.split(" ");
+        const firstName = parts[0] || authUser.firstName;
+        const lastName = parts.slice(1).join(" ") || authUser.lastName;
+        useAuthStore.getState().setUser({
+          ...authUser,
+          firstName,
+          lastName,
+          username: values.username,
+        });
+      }
+      await new Promise((resolve) => setTimeout(resolve, 600));
       sileo.success({
         title: "Profile updated successfully",
         description: "Your public developer information has been updated.",
@@ -277,14 +296,14 @@ export function AccountSettingsWorkspace({ initialUser }: AccountSettingsWorkspa
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 sm:p-5">
                 <div className="flex items-center gap-4">
                   <UserAvatar
-                    name={initialUser.fullName}
+                    name={initialFullName}
                     imageUrl={avatarPreviewUrl}
                     size="lg"
                     className="size-16 sm:size-18 rounded-2xl ring-2 ring-slate-200 bg-white shrink-0 shadow-2xs"
                     fallbackClassName="text-xl sm:text-2xl font-bold text-[#082B63]"
                   />
                   <div className="space-y-1">
-                    <p className="text-sm font-bold text-[#082B63]">{initialUser.fullName}</p>
+                    <p className="text-sm font-bold text-[#082B63]">{initialFullName}</p>
                     <p className="text-xs text-slate-500">
                       JPG, PNG, GIF, or WEBP. Maximum file size of 5MB.
                     </p>

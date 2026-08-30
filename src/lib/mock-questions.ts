@@ -9,6 +9,7 @@ export type QuestionStatus =
 
 export type MockAnswer = {
   id: string;
+  authorId?: string;
   authorName: string;
   authorRole: "Student" | "Instructor" | "Admin";
   authorAvatarUrl?: string;
@@ -20,11 +21,13 @@ export type MockAnswer = {
   upvotesCount: number;
   isMine?: boolean;
   isAccepted?: boolean;
+  isVerified?: boolean;
   isOwner?: boolean;
 };
 
 export type MockQuestion = {
   id: string;
+  authorId?: string;
   course: string;
   topic: string;
   title: string;

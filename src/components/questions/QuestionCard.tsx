@@ -41,7 +41,7 @@ import {
 import { UserAvatar } from "@/components/users/UserAvatar";
 import type { MockQuestion } from "@/lib/mock-questions";
 import { getMockUserByFullName } from "@/lib/mock-users";
-import { useQuestionStore } from "@/store/use-question-store";
+import { questionService } from "@/services/question.service";
 import { cn } from "@/lib/utils";
 import { sileo } from "sileo";
 
@@ -54,6 +54,7 @@ const jetbrainsMono = JetBrains_Mono({
 type QuestionCardProps = {
   question: MockQuestion;
   onToggleSaved: (id: string) => void;
+  onUpvote?: () => void;
   isInstructor?: boolean;
   isAdmin?: boolean;
   onVerify?: (id: string) => void;
@@ -63,6 +64,7 @@ type QuestionCardProps = {
 export function QuestionCard({
   question,
   onToggleSaved,
+  onUpvote,
   isInstructor = false,
   isAdmin = false,
   onVerify,
@@ -72,8 +74,6 @@ export function QuestionCard({
   const authorHref = authorUser ? `/users/${authorUser.username}` : null;
   const authorId = authorUser?.id || "user-1";
   const authorUsername = authorUser?.username || question.authorName.toLowerCase().replace(/\s+/g, "-");
-
-  const deleteQuestion = useQuestionStore((state) => state.deleteQuestion);
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [banModalOpen, setBanModalOpen] = useState(false);
@@ -221,10 +221,19 @@ export function QuestionCard({
         {/* Bottom Action Bar: Monospace stats row & Instructor Quick Actions */}
         <div className="flex items-center justify-between pt-1 border-t border-slate-100/80">
           <div className={cn("flex items-center gap-4 font-mono text-xs text-slate-500", jetbrainsMono.className)}>
-            <span className="inline-flex items-center gap-1 hover:text-slate-800 transition-colors">
-              <ArrowUp size={14} />
-              {question.upvotesCount}
-            </span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onUpvote?.();
+              }}
+              aria-label="Upvote question"
+              className="inline-flex items-center gap-1 hover:text-blue-600 transition-colors cursor-pointer group/upvote"
+            >
+              <ArrowUp size={14} className="group-hover/upvote:scale-115 transition-transform" />
+              <span>{question.upvotesCount}</span>
+            </button>
             <span className="inline-flex items-center gap-1 hover:text-slate-800 transition-colors">
               <ChatCircleDots size={14} />
               {question.answersCount}
@@ -264,12 +273,19 @@ export function QuestionCard({
           <AlertDialogFooter className="gap-2 sm:gap-0">
             <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => {
-                deleteQuestion(question.id);
-                sileo.success({
-                  title: "Question Deleted",
-                  description: `"${question.title}" has been deleted by admin moderation.`,
-                });
+              onClick={async () => {
+                try {
+                  await questionService.deleteQuestion(question.id);
+                  sileo.success({
+                    title: "Question Deleted",
+                    description: `"${question.title}" has been deleted.`,
+                  });
+                } catch {
+                  sileo.error({
+                    title: "Delete Failed",
+                    description: "Could not delete the question. Please try again.",
+                  });
+                }
                 setDeleteDialogOpen(false);
               }}
               className="rounded-xl bg-rose-600 hover:bg-rose-700 text-white"

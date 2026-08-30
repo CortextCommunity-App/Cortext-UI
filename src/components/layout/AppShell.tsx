@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types/auth";
 import { TopNavbar } from "@/components/layout/TopNavbar";
 import { Sidebar } from "@/components/sidebar/Sidebar";
+import { useAuthStore } from "@/store/useAuthStore";
 
 type AppShellProps = {
   role: UserRole;
@@ -27,6 +28,23 @@ export function AppShell({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
+  const authUser = useAuthStore((s) => s.user);
+
+  const activeUserName = authUser
+    ? `${authUser.firstName || ""} ${authUser.lastName || ""}`.trim() ||
+      authUser.username ||
+      userName
+    : userName;
+
+  const rawRole = authUser?.role
+    ? authUser.role.toLowerCase().replace("role_", "")
+    : role;
+
+  const activeRole: UserRole =
+    rawRole === "admin" || rawRole === "instructor" ? rawRole : "student";
+
+  const activeUserId = authUser?.id || userId;
+
   return (
     <div className="flex h-dvh overflow-hidden bg-[var(--color-page-background)]">
       <button
@@ -39,8 +57,8 @@ export function AppShell({
         onClick={() => setMobileSidebarOpen(false)}
       />
       <Sidebar
-        role={role}
-        userId={userId}
+        role={activeRole}
+        userId={activeUserId}
         collapsed={sidebarCollapsed}
         mobileOpen={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
@@ -53,9 +71,9 @@ export function AppShell({
         )}
       >
         <TopNavbar
-          role={role}
-          userId={userId}
-          userName={userName}
+          role={activeRole}
+          userId={activeUserId}
+          userName={activeUserName}
           userImageUrl={userImageUrl}
           userTitle={userTitle}
           onMenuClick={() => setMobileSidebarOpen(true)}

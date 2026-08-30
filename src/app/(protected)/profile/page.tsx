@@ -1,6 +1,4 @@
-import { auth } from "@/auth";
-import { ProfileHeader } from "@/components/profile/ProfileHeader";
-import { ProfileTabs } from "@/components/profile/ProfileTabs";
+import { ProfileView } from "@/components/profile/ProfileView";
 import type { ProfileData } from "@/components/profile/types";
 import { getMockAchievementsByUserId } from "@/lib/mock-achievements";
 import { getCurrentMockUser } from "@/lib/mock-users";
@@ -215,8 +213,7 @@ function getRoleProfileContent(role: ProfileData["user"]["role"]) {
 }
 
 export default async function ProfilePage() {
-  const session = await auth();
-  const currentUser = getCurrentMockUser(session);
+  const currentUser = getCurrentMockUser();
   const roleLabel = formatRole(currentUser.role);
   const achievements = getMockAchievementsByUserId(currentUser.id);
   const roleContent = getRoleProfileContent(roleLabel);
@@ -264,24 +261,5 @@ export default async function ProfilePage() {
     registeredEvents: roleContent.registeredEvents,
   };
 
-  return (
-    <div className="relative w-full max-w-none space-y-6">
-      {/* TODO: Replace mock profile data with Spring Boot API later. */}
-      {/* TODO: Connect profile image, social links, and profile details to Spring Boot API later. */}
-      {/* Future GET /api/users/me should return: { id, fullName, username, email, role, profileImageUrl, bio, university, major, year, department, location, learningFocus, careerGoal, skills, socialLinks, stats } */}
-
-      <div className="relative z-10 space-y-6">
-        <ProfileHeader
-          user={profileData.user}
-          stats={{
-            reputation: currentUser.stats.reputation,
-            questionsAsked: currentUser.stats.questionsAsked,
-            answersGiven: currentUser.stats.answersGiven,
-            badgesEarned: currentUser.stats.badgesEarned,
-          }}
-        />
-        <ProfileTabs data={profileData} />
-      </div>
-    </div>
-  );
+  return <ProfileView initialData={profileData} />;
 }

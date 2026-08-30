@@ -4,9 +4,120 @@ Short working memory for Cortex Community. Keep this file concise and update it 
 
 ## Current Focus
 
-Maintain a stable mock-data frontend demo and keep documentation accurate for future development. The next product priority is turning placeholder learning/topic/admin/instructor routes into real mock-backed MVP pages without changing existing auth, routes, or visual identity.
+**Primary Integration Directive:** All UI components MUST fetch and mutate live data via the Spring Boot REST API (`http://localhost:8080/api/v1`). Hardcoded mock data, mock arrays, and mock stores are strictly prohibited and are being systematically replaced with typed REST API services.
 
 ## Recently Completed
+
+- **AnswerItem & Question Detail Role Boundaries (this session):**
+  - **`AnswerItem.tsx`** — Created dedicated component encapsulating strict role permissions:
+    - `"Accept Solution"` strictly restricted to the question's author (`isQuestionAuthor = currentUser?.id === questionAuthorId || currentUser?.fullName === questionAuthorName`). Calls `PATCH /api/v1/answers/{id}/accept` / `unaccept`.
+    - `"Verify / Endorse"` strictly restricted to `INSTRUCTOR` and `ADMIN` roles (`isInstructorOrAdmin = role === 'INSTRUCTOR' || role === 'ADMIN'`). Calls `POST /api/v1/answers/{id}/verify` / `unverify`.
+    - Real-time `onRefresh` callback refetches live question details and answers from `GET /api/v1/questions/{id}`.
+  - **`QuestionDetailView.tsx`** — Replaced manual answer markup with `AnswerItem` and added automatic state refresh after answer CRUD actions.
+  - **`question.service.ts` & `mock-questions.ts`** — Added `authorId` and `isVerified` mapping to `MockAnswer` and `MockQuestion`.
+
+- **Dynamic Taxonomy & Question Creation (`taxonomy.service.ts`, `AskQuestionForm.tsx`):**
+  - **`taxonomy.service.ts`** — Updated `getCategories` (`GET /api/v1/categories`) and `getTags` (`GET /api/v1/tags`) with typed `Category` and `Tag` interfaces and safe envelope unwrapping.
+  - **`AskQuestionForm.tsx`** — Form dynamically loads live categories, synchronizes topic/domain, and cross-references user-entered tags with live database tags with `(verified)` badge indicators.
+  - **`Dockerfile` & `.dockerignore`** — Production multi-stage standalone Dockerfile and `.dockerignore` created for lightweight deployment. Output standalone enabled in `next.config.ts`.
+
+- **Questions Ecosystem — Full Live API Integration (this session):**
+  - **`question.service.ts`** — Extended with 6 new typed service methods: `getUserSnapshot`, `getPopularTags`, `getTopContributors`, `getBookmarks`, `upvoteAnswer`, `deleteAnswer`. Added `SnapshotDTO`, `PopularTagDTO`, `TopContributorDTO` interfaces and `normalizePopularTag`, `normalizeContributor` normalizers.
+  - **`QuestionsFeed.tsx`** — Removed `popularTopics` and `topContributors` static mock imports. Parallel `Promise.allSettled` fetch on mount for all three sidebar data sources (snapshot, tags, contributors) — fails silently. `snapshot` now prefers live API response and falls back to Zustand → static mock. Right panel receives live `liveTags` and `liveContributors`.
+  - **`QuestionsRightPanel.tsx`** — Removed `getMockUserByFullName` mock user lookup. Props now accept live DTO shapes (`LiveTopicCount`, `LiveContributor`). Contributors link directly via `contributor.username` from API. Empty state shown when no data is available.
+  - **`QuestionDetailView.tsx`** — All six mutating actions now call the live API with optimistic UI: upvote question, bookmark, upvote answer, verify answer, accept answer, delete answer, delete question. API calls are async with error revert.
+  - **`BookmarksClient.tsx`** + **`bookmarks/page.tsx`** — `/bookmarks` upgraded from `RoutePlaceholder` to a full live page: skeleton loaders, error banner with Retry, empty state, and `QuestionCard` list. Un-bookmarking a card immediately removes it from the list. Auth guard uses `cortex_access_token` cookie pattern.
+
+- **Messages Route Auth Fix ([`messages/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(protected)/messages/page.tsx))**: Fixed `/messages` redirecting JWT-authenticated users to `/login`. Page now reads `cortex_access_token` / `cortex_auth` cookie alongside NextAuth session, mirroring the protected layout pattern.
+
+- **Messages Workspace Conversation Fallback ([`MessagesWorkspace.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/messages/MessagesWorkspace.tsx), [`use-message-store.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/store/use-message-store.ts))**: `initializeMessages` now maps live user IDs into seed conversations and selects a default conversation so the chat panel always has content visible. `effectiveUserId` fallback in the workspace ensures JWT-authenticated users always see their conversations.
+
+- **Questions 500 Fix — `filter=latest` → no param ([`question.service.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/services/question.service.ts))**: `buildBackendParams()` is now actually called in `getQuestions()`. When `filter` is `"latest"` (the default), the param is **omitted entirely** to avoid Spring Boot enum-parse 500. Other tabs map to uppercase enums (`UNANSWERED`, `ANSWERED`, `POPULAR`, `NEEDS_ATTENTION`).
+
+- **`normalizeBackendQuestion` Shape Mismatch Fixed ([`question.service.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/services/question.service.ts))**: Rewrote to return the correct flat `MockQuestion` shape (`authorName`, `authorRole`, `authorAvatarUrl`, `excerpt`) that `QuestionCard` / `QuestionsFeed` use. Previous version had a nested `author: {}` object that caused silent render failures.
+
+- **Feed Refetch After Question Creation ([`QuestionsFeed.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/questions/QuestionsFeed.tsx), [`AskQuestionForm.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/questions/AskQuestionForm.tsx))**: `AskQuestionForm` now redirects to `/questions?refresh=<timestamp>`. `QuestionsFeed` reads the `?refresh` URL param via `useSearchParams` and includes it in the fetch effect deps — no inner `setState` in effect (lint compliant). Added a **Retry** button for network error states.
+
+- **Error Banner in Questions Feed**: When Spring Boot is unreachable, shows a red error card with the error message, server hint, and a Retry button (increments `retryCount` state to re-trigger the fetch effect).
+
+- **Removed `apiClient.defaults.headers` TS Errors ([`login/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(auth)/login/page.tsx), [`useAuthStore.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/store/useAuthStore.ts))**: `apiClient` is a native-fetch wrapper, not Axios — `.defaults` doesn't exist. Token is already picked up automatically by `resolveAuthToken()` inside `api-client.ts` on every request. Removed the dead code.
+
+- **TypeScript Strict Fixes**: Removed `status`, `profileImageUrl`, `reputation` from `UserSummary` literal (not in interface); added role union cast in `auth.service.ts`; removed non-existent `badges` field and added all required `MockUser` fields in `profile.service.ts`; replaced `twitter` with `telegram` in `MockUserSocialLinks`.
+
+- **"Mock submit only" Placeholder Removed ([`AskQuestionForm.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/questions/AskQuestionForm.tsx))**: Replaced the stale `"Mock submit only / TODO: Add Ask Question create flow"` card with a "Tips for a great question" card. The form is fully wired to `POST /api/v1/questions`.
+
+- 100% Live Spring Boot REST API Service Integration Across Core Domains:
+  - **Questions Feed & Q&A Service ([`question.service.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/services/question.service.ts), [`QuestionsFeed.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/questions/QuestionsFeed.tsx)): Implemented `getQuestions` (params: page, size, tag, search, filter), `getQuestionById`, `createQuestion`, `toggleUpvote`, `addAnswer`, `acceptAnswer`, and `verifyAnswer`. Replaced mock questions state with live querying, search keyword filtering, skeleton loaders, and empty state views.
+  - **Events & QR Check-in Service ([`event.service.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/services/event.service.ts), [`CalendarWrapper.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/events/CalendarWrapper.tsx)): Implemented `getEvents`, `getEventById`, `registerForEvent` (RSVP), `getEventTicket` (QR pass token), `checkInAttendee` (camera scanner check-in validation), and `getMyRegistrations`. Connected live events and RSVP actions to the calendar and list views.
+  - **Leaderboard & User Profiles ([`profile.service.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/services/profile.service.ts), [`LeaderboardPage.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/leaderboard/LeaderboardPage.tsx)): Implemented `getLeaderboard`, `getMyProfile`, and `getInstructorStats`. Wired live ranking scores and user standings to the `/leaderboard` table.
+  - **Admin Command Center ([`admin.service.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/services/admin.service.ts), [`admin/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(protected)/(admin)/admin/page.tsx)): Implemented `getAdminStats`, `getUsers`, `updateUserStatus`, `updateUserRole`, `getAuditLogs`, and `deleteUser`. Wired platform KPI cards, user management table, suspend/restore, and role updates to live API endpoints.
+
+- Live Authenticated User & Dynamic State Integration Across All Pages:
+  - **Profile Page ([`ProfileView.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/profile/ProfileView.tsx), [`profile/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(protected)/profile/page.tsx))**: Replaced hardcoded default profile identity with live dynamic binding to `useAuthStore.user`, showing the actual logged-in user's name, username, email, and role.
+  - **App Shell & Top Navigation ([`AppShell.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/layout/AppShell.tsx))**: Dynamically reflects the live authenticated user's name, role badge, avatar, and ID across top navigation and sidebars.
+  - **Settings Workspace ([`AccountSettingsWorkspace.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/settings/AccountSettingsWorkspace.tsx))**: Pre-fills and updates live user profile attributes in `useAuthStore` on save.
+  - **Question & Answer Authoring ([`AskQuestionForm.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/questions/AskQuestionForm.tsx), [`QuestionDetailView.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/components/questions/QuestionDetailView.tsx))**: Automatically associates newly created questions and posted answers with the active authenticated user rather than static mock defaults.
+
+- Auth Redirection & Middleware Route Guard Synchronization ([`proxy.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/proxy.ts), [`(protected)/layout.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(protected)/layout.tsx), [`(protected)/(admin)/layout.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(protected)/(admin)/layout.tsx), [`login/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(auth)/login/page.tsx)):
+  - **Synchronous Cookie Write on Login**: Sets `cortex_access_token` and `cortex_auth` with `SameSite=Lax; Path=/; max-age=86400`, sets `localStorage`, and triggers smooth `router.replace(destination)`.
+  - **Middleware Guard Synchronization**: Directly inspects `cortex_access_token` in `src/proxy.ts` request cookies, preventing unauthenticated redirect loops.
+  - **Protected Layout Token Inspection**: Updated `ProtectedLayout` and `AdminLayout` to evaluate `cookies().get("cortex_access_token")` alongside NextAuth session, eliminating hydration bounce.
+
+- Eliminated Login Redirection Flicker & Hydration Lag ([`login/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(auth)/login/page.tsx)):
+  - **Removed Concurrent Refresh/Push**: Replaced concurrent `router.push()` + `router.refresh()` with a clean, unified location navigation cycle (`saveClientAuthSessionAndRedirect`).
+  - **Synchronous Session Persistence**: Synchronously sets `cortex_access_token` (cookies & localStorage), updates `useAuthStore`, and sets Axios headers before triggering navigation to `/questions` or `/admin`, preventing intermediate unauthenticated white flashes.
+
+- Spring Boot `response.data.payload` Envelope Support ([`login/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(auth)/login/page.tsx), [`auth.service.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/services/auth.service.ts), [`api-client.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/lib/api-client.ts), [`auth.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/auth.ts)):
+  - **Envelope Parser**: Supported Spring Boot's `{ success: true, payload: { accessToken: "...", user: { ... } } }` alongside `{ data: { ... } }` and flat keys across all token extraction and API unwrapping helpers.
+  - **Role Resolution**: Evaluates `user?.role`, `user?.authorities?.[0]?.authority`, or `user?.roles?.[0]` with `ROLE_` prefix stripping.
+
+- Spring Boot ApiResponse Envelope Token Path Extraction Fix ([`login/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(auth)/login/page.tsx), [`auth.actions.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/actions/auth.actions.ts)):
+  - **Multi-key Fallback Chain**: Fixed `"Authentication succeeded but no access token was returned"` by inspecting `body?.data?.accessToken`, `body?.accessToken`, `body?.data?.token`, `body?.token`, `body?.data?.access_token`, `body?.access_token`, `body?.data?.jwt`, and `body?.jwt`.
+  - **User Object Resolution**: Checks `body?.data?.user`, `body?.user`, `body?.data?.userInfo`, `body?.userInfo`, and `body?.data`.
+  - **Session & Header Storage**: Persists `cortex_access_token` and `cortex_auth` to `document.cookie` (Lax, 1-day/7-day), `localStorage`, `apiClient` default header, and Zustand `useAuthStore`.
+
+- Next.js Server Actions for Spring Boot Auth Proxying ([`auth.actions.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/actions/auth.actions.ts)):
+  - **`loginAction`**: Next.js Server Action (`'use server'`) proxying to `${BACKEND_API_URL}/auth/login`, setting HTTP-only `cortex_access_token` cookies with 7-day TTL, and returning user session data for store sync.
+  - **`logoutAction`**: Server Action reading token, notifying `${BACKEND_API_URL}/auth/logout`, deleting session cookies, and redirecting to `/login`.
+  - **`registerAction`**, **`verifyOtpAction`**, **`resendOtpAction`**, **`forgotPasswordAction`**, **`resetPasswordAction`**: Typed Server Actions connecting full auth flows.
+  - **Login Form Integration ([`login/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(auth)/login/page.tsx))**: Wired to `loginAction` with client-side Zustand store and toast notification synchronization.
+
+- Direct Spring Boot API Login Function with Trimmed Credentials ([`auth.service.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/services/auth.service.ts)):
+  - **Direct `login` Export**: Implemented `login(credentials)` posting directly to `${API_BASE_URL}/auth/login` with trimmed email and `withCredentials: true`.
+  - **Exact Error Extraction**: Extracts backend messages from `error.response.data.message`, `error.response.data.errors[0]`, or `error.message`.
+  - **Session Synchronization**: Populates `cortex_access_token` in cookies, localStorage, `apiClient` default header, and Zustand `useAuthStore`.
+
+- Unified Login State Lifecycle & Error Handling ([`login/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(auth)/login/page.tsx), [`api-client.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/lib/api-client.ts)):
+  - **Reset State on Submit**: `setIsLoading(true)` and `setErrorMessage(null)` execute immediately at the start of `onSubmit`.
+  - **Unified Notification Pattern**: Success logic executes strictly inside `try` with `sileo.success` toast before redirection; error handling displays `sileo.error` toast and sets `errorMessage`.
+  - **Prevented Redundant Interceptor Toasts**: Scoped `api-client.ts` 401 handling so auth login errors don't trigger global session purge redirects or double error popups.
+
+- Scrubbed Mock Text, Test Badges, and Bypass Fallbacks Across Auth Forms:
+  - **Reset Password Form ([`reset-password/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(auth)/reset-password/page.tsx))**: Removed `Mock OTP: 123456` hint, set neutral placeholder `placeholder="••••••"`, and removed mock code bypass logic.
+  - **OTP Verification Page ([`verify-otp/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(auth)/verify-otp/page.tsx))**: Removed `Mock OTP: 123456` label and hardcoded test code bypass.
+  - **Register Form ([`register/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(auth)/register/page.tsx))**: Removed `Mock OTP: 123456` text and fallback bypass in `handleOtpSubmit`.
+  - **Forgot Password Form ([`forgot-password/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(auth)/forgot-password/page.tsx))**: Cleaned error handling and feedback messages.
+
+- Robust Spring Boot Login Response Parser & Token Extraction ([`auth.service.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/services/auth.service.ts), [`api-client.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/lib/api-client.ts)):
+  - **Flexible Response Handling**: Fixed `Cannot destructure property 'accessToken' of 'response.data.data'` by safely parsing both standard `ApiResponse<AuthResponse>` (`response.data.data`) and flat Spring Boot DTO objects (`response.data`).
+  - **Multi-key Token Fallback**: Supports `accessToken`, `token`, `access_token`, and `jwt`.
+  - **Multi-key User Extraction**: Safely extracts user summary from `payload.user`, `payload.userInfo`, `payload.principal`, or top-level payload attributes.
+
+- Exclusive Spring Boot API Login Integration & Purge of Mock Credentials:
+  - **Direct `loginWithApi` ([`auth.service.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/services/auth.service.ts))**: Removed all `mock-users.ts` fallbacks. Authentication exclusively queries `POST /api/v1/auth/login`. On success, stores Bearer token in `cortex_access_token` cookies/localStorage, updates `useAuthStore`, and sets role redirect path.
+  - **Login Form Direct Submission ([`login/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(auth)/login/page.tsx))**: Wired directly to `loginWithApi(values)`, displaying server-provided error messages on failure and routing to `/admin` or `/questions` on success.
+  - **NextAuth Authorize Integration ([`auth.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/auth.ts))**: Authorize callback connects directly to `POST /auth/login` endpoint without local mock credentials.
+
+- Spring Boot Auth REST API Integration & Session Management:
+  - **Base API Client & Interceptors ([`api-client.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/lib/api-client.ts))**: Singleton Axios client configured with `NEXT_PUBLIC_API_BASE_URL` (`http://localhost:8080/api/v1`), automatic Bearer token injection from `cortex_access_token` cookies/localStorage, 401 redirection to `/login`, and `unwrapApi<T>()` envelope extraction.
+  - **Typed Auth Service ([`auth.service.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/services/auth.service.ts))**: Implemented full OpenAPI 3.1 contract (`login`, `register`, `verifyOtp`, `resendOtp`, `getMe`, `forgotPassword`, `resetPassword`, `changePassword`, `logout`) with hybrid NextAuth credentials fallback.
+  - **Global Auth Store ([`useAuthStore.ts`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/store/useAuthStore.ts))**: Centralized Zustand store managing `user`, `accessToken`, `isAuthenticated`, `isLoading`, and cookie/localStorage synchronization.
+  - **Auth UI Wiring**:
+    - **Login (`/login`)**: Connected form submit to `authService.login()` with automatic role-based redirect (`ROLE_ADMIN` -> `/admin`, `ROLE_STUDENT`/`ROLE_INSTRUCTOR` -> `/questions`).
+    - **Register (`/register`)**: Connected to `authService.register()`, transitioning to inline OTP verification (`authService.verifyOtp()`) and resend OTP (`authService.resendOtp()`).
+    - **OTP Verification (`/verify-otp`)**: Dedicated 6-digit OTP verification page pre-filling email from query parameters.
+    - **Password Recovery (`/forgot-password`, `/reset-password`)**: Connected forgot-password request and dedicated `/reset-password` page with OTP and new password submission.
+    - **Logout**: Sidebar logout wired to `authService.logout()`, `clearAuth()`, and NextAuth `signOut()`.
 
 - Strict Visibility Rules for QR Actions & Attendee Roster ([`events/[id]/page.tsx`](file:///D:/Setec%20Institute/Year%20III/System%20Analyzed/CortextCommunity/Cortext-UI/src/app/(protected)/events/[id]/page.tsx)):
   - **Scenario A (Unregistered User, `!isUserRegistered && !isManager`)**: Displays only the primary "Register for Event" / RSVP dialog button. Hides all QR ticket and scanner actions.

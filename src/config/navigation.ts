@@ -3,8 +3,10 @@ import {
   CalendarBlank,
   ChatCircleDots,
   ChatsCircle,
+  ShieldCheck,
   SquaresFour,
   Trophy,
+  Users,
 } from "@phosphor-icons/react";
 import type { UserRole } from "@/types/auth";
 
@@ -37,35 +39,23 @@ export const studentNavigation: NavigationSection[] = [
   },
 ];
 
-export const instructorNavigation: NavigationSection[] = [
-  {
-    title: "General",
-    items: [
-      { label: "Questions Feed", href: "/questions", icon: ChatsCircle },
-      { label: "Messages", href: "/messages", icon: ChatCircleDots, badge: "2" },
-      { label: "Leaderboard", href: "/leaderboard", icon: Trophy },
-    ],
-  },
-  {
-    title: "Learning",
-    items: [
-      { label: "Events & Hackathons", href: "/events", icon: CalendarBlank },
-    ],
-  },
-];
+export const instructorNavigation: NavigationSection[] = studentNavigation;
 
 export const adminNavigation: NavigationSection[] = [
   {
-    title: "Admin",
+    title: "Platform Administration",
     items: [
-      { label: "Dashboard", href: "/admin", icon: SquaresFour },
+      { label: "KPI Dashboard", href: "/admin", icon: SquaresFour },
+      { label: "User Management", href: "/admin/users", icon: Users },
+      { label: "Audit Logs", href: "/admin/audit-logs", icon: ShieldCheck },
+    ],
+  },
+  {
+    title: "Community",
+    items: [
       { label: "Questions Feed", href: "/questions", icon: ChatsCircle },
       { label: "Messages", href: "/messages", icon: ChatCircleDots },
-      {
-        label: "Events & Hackathons",
-        href: "/events",
-        icon: CalendarBlank,
-      },
+      { label: "Events & Hackathons", href: "/events", icon: CalendarBlank },
     ],
   },
 ];

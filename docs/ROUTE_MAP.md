@@ -14,9 +14,11 @@ Status meanings:
 | Route | Access | Purpose | Status | Main files |
 | --- | --- | --- | --- | --- |
 | `/` | Guest/public | Landing page | Complete | `src/app/(public)/page.tsx`, `src/components/landing/*` |
-| `/login` | Guest/public only | Login with mock credentials | Complete | `src/app/(auth)/login/page.tsx`, `src/services/auth.service.ts` |
-| `/register` | Guest/public only | Multi-step public registration mock | Complete | `src/app/(auth)/register/page.tsx` |
-| `/forgot-password` | Guest/public | Mock reset OTP flow | Complete | `src/app/(auth)/forgot-password/page.tsx` |
+| `/login` | Guest/public only | Login with REST API & mock fallback | Complete | `src/app/(auth)/login/page.tsx`, `src/services/auth.service.ts` |
+| `/register` | Guest/public only | Multi-step public registration with live API & OTP verification | Complete | `src/app/(auth)/register/page.tsx` |
+| `/verify-otp` | Guest/public | Dedicated 6-digit OTP verification page | Complete | `src/app/(auth)/verify-otp/page.tsx` |
+| `/forgot-password` | Guest/public | Password recovery request sending OTP code | Complete | `src/app/(auth)/forgot-password/page.tsx` |
+| `/reset-password` | Guest/public | Dedicated password reset page with OTP & new password submission | Complete | `src/app/(auth)/reset-password/page.tsx` |
 | `/_not-found` | Public | Branded 404 | Complete | `src/app/not-found.tsx` |
 | error/loading states | Public/app | Branded error/loading states | Complete | `src/app/error.tsx`, `src/app/global-error.tsx`, `src/app/loading.tsx` |
 
@@ -41,21 +43,17 @@ Status meanings:
 | `/events` | Authenticated | Events and hackathons calendar page | Complete | `src/app/(protected)/events/page.tsx`, `src/components/events/*` |
 | `/events/[id]` | Authenticated | Event detail full-page view with hero, two-column layout, and RSVP | Complete | `src/app/(protected)/events/[id]/page.tsx` |
 
-## Instructor Routes
+## Instructor & Student Shared Routes
 
-| Route | Access | Purpose | Status | Main files |
-| --- | --- | --- | --- | --- |
-| `/instructor/assignments` | Instructor authenticated | Future assignments tool | Planned | `src/app/(protected)/instructor/assignments/page.tsx` |
-| `/instructor/ratings` | Instructor authenticated | Future ratings/reviews tool | Planned | `src/app/(protected)/instructor/ratings/page.tsx` |
-
-Note: these routes are visible in instructor navigation but currently use `RoutePlaceholder`.
+Students and Instructors share identical sidebar navigation (`/questions`, `/messages`, `/leaderboard`, `/events`). Instructors retain in-feed question answer endorsement capabilities (`POST /api/v1/answers/{id}/verify`).
 
 ## Admin Routes
 
 | Route | Access | Purpose | Status | Main files |
 | --- | --- | --- | --- | --- |
-| `/admin` | Admin only | Unified Admin Command Center: frosted KPI cards, tabbed IDE workspace (`users.json` / `activity.log`), user moderation, and live activity stream | Complete | `src/app/(protected)/(admin)/admin/page.tsx` |
-| `/admin/users` | Admin only | User management table (legacy/direct route; now embedded directly inside `/admin`) | Complete | `src/app/(protected)/(admin)/admin/users/page.tsx` |
+| `/admin` | Admin only | KPI Dashboard (`GET /api/v1/admin/stats`), user moderation, and live activity stream | Complete | `src/app/(protected)/(admin)/admin/page.tsx` |
+| `/admin/users` | Admin only | Live User management table (`GET /api/v1/admin/users`) | Complete | `src/app/(protected)/(admin)/admin/users/page.tsx` |
+| `/admin/audit-logs` | Admin only | Live platform audit log ledger (`GET /api/v1/admin/audit-logs`) | Complete | `src/app/(protected)/(admin)/admin/audit-logs/page.tsx` |
 | `/admin/analytics` | Admin only | Analytics placeholder | Planned | `src/app/(protected)/(admin)/admin/analytics/page.tsx` |
 | `/admin/feedback` | Admin only | Feedback and polls placeholder | Planned | `src/app/(protected)/(admin)/admin/feedback/page.tsx` |
 

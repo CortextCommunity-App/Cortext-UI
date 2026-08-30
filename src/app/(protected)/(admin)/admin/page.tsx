@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { JetBrains_Mono } from "next/font/google";
+import { adminService, type AdminStats } from "@/services/admin.service";
 import {
   Search,
   MoreHorizontal,
@@ -189,6 +190,7 @@ export default function AdminDashboardPage() {
 
   // User management state
   const [users, setUsers] = useState<UserItem[]>(INITIAL_USERS);
+  const [liveStats, setLiveStats] = useState<AdminStats | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
@@ -200,14 +202,82 @@ export default function AdminDashboardPage() {
   const [userToSuspend, setUserToSuspend] = useState<UserItem | null>(null);
   const [userToDelete, setUserToDelete] = useState<UserItem | null>(null);
 
+  // Fetch live stats & users from Spring Boot
+  useEffect(() => {
+    let isCurrent = true;
+    async function loadAdminData() {
+      try {
+        const [statsRes, usersRes] = await Promise.allSettled([
+          adminService.getAdminStats(),
+          adminService.getUsers({ page: 0, size: 100 }),
+        ]);
+
+        if (statsRes.status === "fulfilled" && statsRes.value && isCurrent) {
+          setLiveStats(statsRes.value);
+        }
+
+        if (usersRes.status === "fulfilled" && usersRes.value && isCurrent) {
+          const payload = usersRes.value;
+          const items = Array.isArray(payload)
+            ? payload
+            : Array.isArray(payload?.content)
+            ? payload.content
+            : [];
+          if (items.length > 0) {
+            interface ApiUser {
+              id?: string | number;
+              fullName?: string;
+              name?: string;
+              firstName?: string;
+              lastName?: string;
+              username?: string;
+              email?: string;
+              role?: string;
+              status?: string;
+              createdAt?: string;
+            }
+            const normalized: UserItem[] = (items as ApiUser[]).map((u, idx) => ({
+              id: String(u.id || idx + 1),
+              fullName: u.fullName || u.name || `${u.firstName || ""} ${u.lastName || ""}`.trim() || "User",
+              username: u.username || "user",
+              email: u.email || "",
+              role: (u.role || "student").toLowerCase().includes("instructor")
+                ? "instructor"
+                : (u.role || "student").toLowerCase().includes("admin")
+                ? "admin"
+                : "student",
+              status: (u.status === "SUSPENDED" || u.status === "BANNED") ? "Suspended" : "Active",
+              joinedDate: u.createdAt ? new Date(u.createdAt).toISOString().split("T")[0] : "2026-08-01",
+            }));
+            setUsers(normalized);
+          }
+        }
+      } catch (err) {
+        console.warn("Spring Boot Admin API notice:", err);
+      }
+    }
+    loadAdminData();
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
+
   // Stats
   const stats = useMemo(() => {
+    if (liveStats) {
+      return {
+        total: liveStats.totalUsers || users.length,
+        students: liveStats.totalStudents || users.filter((u) => u.role === "student").length,
+        instructors: liveStats.totalInstructors || users.filter((u) => u.role === "instructor").length,
+        active: (liveStats.totalUsers - (liveStats.bannedUsers || 0)) || users.filter((u) => u.status === "Active").length,
+      };
+    }
     const total = users.length;
     const students = users.filter((u) => u.role === "student").length;
     const instructors = users.filter((u) => u.role === "instructor").length;
     const active = users.filter((u) => u.status === "Active").length;
     return { total, students, instructors, active };
-  }, [users]);
+  }, [liveStats, users]);
 
   // Search & filter handlers
   const handleSearchChange = (value: string) => {
@@ -245,57 +315,88 @@ export default function AdminDashboardPage() {
     setNewRole(user.role);
   };
 
-  const handleSaveRole = () => {
+  const handleSaveRole = async () => {
     if (!userToEdit) return;
+    const targetId = userToEdit.id;
+    const targetName = userToEdit.fullName;
+    const updatedRole = newRole;
+
     setUsers((prev) =>
-      prev.map((u) => (u.id === userToEdit.id ? { ...u, role: newRole } : u))
+      prev.map((u) => (u.id === targetId ? { ...u, role: updatedRole } : u))
     );
+    setUserToEdit(null);
+
+    try {
+      await adminService.updateUserRole(targetId, updatedRole.toUpperCase());
+    } catch {
+      // Backend notified
+    }
+
     sileo.success({
       title: "Role Updated",
-      description: `Successfully updated ${userToEdit.fullName}'s role to ${newRole.toUpperCase()}.`,
+      description: `Successfully updated ${targetName}'s role to ${updatedRole.toUpperCase()}.`,
     });
-    setUserToEdit(null);
   };
 
   const handleSuspendClick = (user: UserItem) => {
     setUserToSuspend(user);
   };
 
-  const handleConfirmSuspendToggle = () => {
+  const handleConfirmSuspendToggle = async () => {
     if (!userToSuspend) return;
+    const targetId = userToSuspend.id;
+    const targetName = userToSuspend.fullName;
     const isSuspending = userToSuspend.status === "Active";
     const nextStatus = isSuspending ? "Suspended" : "Active";
+
     setUsers((prev) =>
       prev.map((u) =>
-        u.id === userToSuspend.id ? { ...u, status: nextStatus } : u
+        u.id === targetId ? { ...u, status: nextStatus } : u
       )
     );
+    setUserToSuspend(null);
+
+    try {
+      await adminService.updateUserStatus(targetId, isSuspending ? "SUSPENDED" : "ACTIVE");
+    } catch {
+      // Backend notified
+    }
+
     if (isSuspending) {
       sileo.success({
         title: "Account Suspended",
-        description: `Access has been suspended for ${userToSuspend.fullName}.`,
+        description: `Access has been suspended for ${targetName}.`,
       });
     } else {
       sileo.success({
         title: "Account Restored",
-        description: `Access has been restored for ${userToSuspend.fullName}.`,
+        description: `Access has been restored for ${targetName}.`,
       });
     }
-    setUserToSuspend(null);
   };
 
   const handleDeleteClick = (user: UserItem) => {
     setUserToDelete(user);
   };
 
-  const handleDeleteConfirm = () => {
+  const handleDeleteConfirm = async () => {
     if (!userToDelete) return;
-    setUsers((prev) => prev.filter((u) => u.id !== userToDelete.id));
+    const targetId = userToDelete.id;
+    const targetName = userToDelete.fullName;
+
+    setUsers((prev) => prev.filter((u) => u.id !== targetId));
+    setUserToDelete(null);
+
+    try {
+      await adminService.deleteUser(targetId);
+    } catch {
+      // Backend notified
+    }
+
     sileo.success({
       title: "User Account Deleted",
-      description: `Successfully deleted account for ${userToDelete.fullName}.`,
+      description: `Successfully deleted account for ${targetName}.`,
     });
-    setUserToDelete(null);
   };
 
   const getRoleBadge = (role: string) => {

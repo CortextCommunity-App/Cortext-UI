@@ -8,9 +8,18 @@ import {
   User,
 } from "@phosphor-icons/react/dist/ssr";
 import { UserAvatar } from "@/components/users/UserAvatar";
-import type { Contributor, TopicCount } from "@/lib/mock-questions";
-import { getMockUserByFullName } from "@/lib/mock-users";
 import { cn } from "@/lib/utils";
+
+// Live DTO shapes — matches what questionService returns after normalisation
+type LiveTopicCount = { id: string | number; name: string; count: number };
+type LiveContributor = {
+  id: string | number;
+  name: string;
+  username: string;
+  role: string;
+  avatarUrl?: string;
+  reputation: number;
+};
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
@@ -19,8 +28,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 type QuestionsRightPanelProps = {
-  topics: TopicCount[];
-  contributors: Contributor[];
+  topics: LiveTopicCount[];
+  contributors: LiveContributor[];
   snapshot: {
     questionsAsked: number;
     savedQuestions: number;
@@ -38,7 +47,7 @@ export function QuestionsRightPanel({
   snapshot,
   isInstructor = false,
   isAdmin = false,
-  totalQuestionsCount = 12,
+  totalQuestionsCount = 0,
 }: QuestionsRightPanelProps) {
   return (
     <div className="space-y-5 text-slate-800">
@@ -166,49 +175,44 @@ export function QuestionsRightPanel({
           Top Contributors
         </h3>
         <div className="divide-y divide-slate-100">
-          {contributors.map((contributor) => {
-            const contributorUser = getMockUserByFullName(contributor.name);
-            const content = (
-              <div className="flex items-center justify-between gap-2 py-2.5">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <UserAvatar
-                    name={contributor.name}
-                    imageUrl={contributor.avatarUrl}
-                    size="sm"
-                    className="h-8 w-8 shrink-0 ring-1 ring-slate-200"
-                    fallbackClassName="text-[10px] font-bold"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-semibold text-slate-800 hover:text-blue-600 transition-colors">
-                      {contributor.name}
-                    </p>
-                    <p className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-                      <User size={11} />
-                      {contributor.role}
-                    </p>
+          {contributors.length === 0 ? (
+            <p className="py-4 text-xs text-slate-400 text-center">
+              No contributor data yet
+            </p>
+          ) : (
+            contributors.map((contributor) => (
+              <Link
+                key={contributor.id}
+                href={`/users/${contributor.username}`}
+                className="block transition hover:opacity-95"
+              >
+                <div className="flex items-center justify-between gap-2 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <UserAvatar
+                      name={contributor.name}
+                      imageUrl={contributor.avatarUrl}
+                      size="sm"
+                      className="h-8 w-8 shrink-0 ring-1 ring-slate-200"
+                      fallbackClassName="text-[10px] font-bold"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold text-slate-800 hover:text-blue-600 transition-colors">
+                        {contributor.name}
+                      </p>
+                      <p className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                        <User size={11} />
+                        {contributor.role}
+                      </p>
+                    </div>
                   </div>
+                  <span className={cn("inline-flex items-center gap-1 font-mono text-xs font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/60", jetbrainsMono.className)}>
+                    <Trophy size={13} className="text-amber-500" />
+                    {contributor.reputation}
+                  </span>
                 </div>
-                <span className={cn("inline-flex items-center gap-1 font-mono text-xs font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/60", jetbrainsMono.className)}>
-                  <Trophy size={13} className="text-amber-500" />
-                  {contributor.reputation}
-                </span>
-              </div>
-            );
-
-            if (contributorUser) {
-              return (
-                <Link
-                  key={contributor.id}
-                  href={`/users/${contributorUser.username}`}
-                  className="block transition hover:opacity-95"
-                >
-                  {content}
-                </Link>
-              );
-            }
-
-            return <div key={contributor.id}>{content}</div>;
-          })}
+              </Link>
+            ))
+          )}
         </div>
       </div>
     </div>

@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, EnvelopeSimple, Info } from "@phosphor-icons/react";
+import { ArrowLeft, EnvelopeSimple, Info, WarningCircle } from "@phosphor-icons/react";
 import { useForm } from "react-hook-form";
 import { sileo } from "sileo";
 import { AuthShell } from "@/components/auth/AuthShell";
@@ -15,10 +16,13 @@ import {
   forgotPasswordSchema,
   type ForgotPasswordInput,
 } from "@/lib/validations/auth";
+import { authService } from "@/services/auth.service";
 
 export default function ForgotPasswordPage() {
-  const [submittedEmail, setSubmittedEmail] = useState("");
-  const [sent, setSent] = useState(false);
+  const router = useRouter();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   const {
     register,
     handleSubmit,
@@ -28,6 +32,32 @@ export default function ForgotPasswordPage() {
     defaultValues: {
       email: "",
     },
+  });
+
+  const onSubmit = handleSubmit(async (values) => {
+    setError(null);
+    setIsSubmitting(true);
+
+    try {
+      await authService.forgotPassword({ email: values.email });
+      sileo.success({
+        title: "Reset OTP Sent",
+        description: `We've sent a 6-digit password reset code to ${values.email}.`,
+      });
+      router.push(`/reset-password?email=${encodeURIComponent(values.email)}`);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Failed to send reset code. Please verify your email address.";
+      setError(msg);
+      sileo.error({
+        title: "Request Failed",
+        description: msg,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   });
 
   return (
@@ -49,21 +79,21 @@ export default function ForgotPasswordPage() {
               Forgot your password?
             </h2>
             <p className="mt-2 max-w-xl text-base leading-7 text-[#1F2937]/65">
-              Enter your email and we&apos;ll mock a reset OTP flow for now.
+              Enter your registered email address and we&apos;ll send a 6-digit verification code to reset your password.
             </p>
           </div>
         </div>
 
-        <div className="space-y-4">
+        <form noValidate onSubmit={onSubmit} className="space-y-4">
           <Card className="rounded-[24px] border border-[#E9EEF5] bg-[#F8FAFC] py-0 ring-0 shadow-sm">
             <CardContent className="flex items-start gap-4 px-4 py-4">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white text-[#0B3F8C] shadow-sm">
                 <Info size={18} weight="fill" />
               </div>
               <div>
-                <p className="text-sm font-semibold text-[#082B63]">Reset access</p>
+                <p className="text-sm font-semibold text-[#082B63]">Password Recovery</p>
                 <p className="mt-1 text-sm leading-6 text-[#1F2937]/62">
-                  We&apos;ll simulate sending a reset OTP so you can continue testing the public auth flow.
+                  You will receive an OTP code to verify your identity and set a new password.
                 </p>
               </div>
             </CardContent>
@@ -87,32 +117,23 @@ export default function ForgotPasswordPage() {
             ) : null}
           </div>
 
-          <Button
-            type="button"
-            onClick={handleSubmit((values) => {
-              setSubmittedEmail(values.email);
-              setSent(true);
-              sileo.success({
-                title: "Reset OTP sent",
-                description: `Mock reset instructions prepared for ${values.email}.`,
-              });
-            })}
-            className="h-12 w-full rounded-2xl bg-[#0B3F8C] font-semibold !text-white shadow-sm transition hover:bg-[#082B63] hover:!text-white"
-          >
-            <EnvelopeSimple size={18} />
-            Send Reset OTP
-          </Button>
-
-          {sent ? (
-            <Card className="rounded-2xl border border-[#E9EEF5] bg-[#F8FAFC] py-0 ring-0 shadow-sm">
-              <CardContent className="px-4 py-4 text-sm leading-6 text-[#1F2937]/65">
-                Reset instructions will be sent when backend integration is ready for{" "}
-                <span className="font-medium text-[#1F2937]">
-                  <span className="break-all">{submittedEmail || "your email"}</span>
-                </span>.
+          {error ? (
+            <Card className="rounded-2xl border border-[rgb(245_130_32_/_0.25)] bg-[rgb(245_130_32_/_0.10)] py-0 ring-0">
+              <CardContent className="flex items-start gap-3 px-4 py-3 text-sm text-[#B45309]">
+                <WarningCircle size={18} weight="fill" className="mt-0.5 shrink-0 text-[#F58220]" />
+                {error}
               </CardContent>
             </Card>
           ) : null}
+
+          <Button
+            type="submit"
+            disabled={isSubmitting}
+            className="h-12 w-full rounded-2xl bg-[#0B3F8C] font-semibold !text-white shadow-sm transition hover:bg-[#082B63] hover:!text-white"
+          >
+            <EnvelopeSimple size={18} />
+            {isSubmitting ? "Sending OTP..." : "Send Reset OTP"}
+          </Button>
 
           <p className="text-sm text-[#1F2937]/62">
             Remembered your password?{" "}
@@ -120,7 +141,7 @@ export default function ForgotPasswordPage() {
               Back to Login
             </Link>
           </p>
-        </div>
+        </form>
       </div>
     </AuthShell>
   );
