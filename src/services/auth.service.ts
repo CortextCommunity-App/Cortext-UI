@@ -48,6 +48,7 @@ export async function login(credentials: { email: string; password: string }) {
 export async function loginWithApi(credentials: { email: string; password: string }): Promise<{
   user: UserSummary;
   accessToken: string;
+  refreshToken: string;
   redirectTo: string;
 }> {
   const data = await login(credentials);
@@ -74,6 +75,19 @@ export async function loginWithApi(credentials: { email: string; password: strin
       (payload.message as string) ||
         (rawObj.message as string) ||
         "Authentication failed: No access token returned by the server."
+    );
+  }
+
+  const refreshToken =
+    (payload.refreshToken as string) ||
+    (payload.refresh_token as string) ||
+    "";
+
+  if (!refreshToken) {
+    throw new Error(
+      (payload.message as string) ||
+        (rawObj.message as string) ||
+        "Authentication failed: No refresh token returned by the server."
     );
   }
 
@@ -110,28 +124,29 @@ export async function loginWithApi(credentials: { email: string; password: strin
       ((rawUser.roles as string[])?.[0]?.replace("ROLE_", "")) ||
       "STUDENT"
     ) as "STUDENT" | "INSTRUCTOR" | "ADMIN",
+    fullName:
+      (rawUser.fullName as string) ||
+      [rawUser.firstName, rawUser.lastName].filter(Boolean).join(" ") ||
+      undefined,
     avatar: rawAvatar,
+    avatarUrl: rawAvatar,
     profileImageUrl: rawAvatar,
   };
 
-  // 1. Sync Zustand Auth Store
-  useAuthStore.getState().setAuth(user, accessToken);
+  useAuthStore.getState().setAuth(user, accessToken, refreshToken);
 
   // 2. Persist token in browser cookies & localStorage
   if (typeof window !== "undefined") {
     localStorage.setItem("cortex_access_token", accessToken);
     localStorage.setItem("cortex_auth_token", accessToken);
+    localStorage.setItem("cortex_refresh_token", refreshToken);
     localStorage.setItem("accessToken", accessToken);
     localStorage.setItem("token", accessToken);
 
     if (typeof document !== "undefined") {
-      document.cookie = `cortex_access_token=${accessToken}; path=/; max-age=86400; SameSite=Lax`;
-      document.cookie = `cortex_auth=${JSON.stringify({
-        token: accessToken,
-        role: user.role,
-        email: user.email,
-        name: `${user.firstName} ${user.lastName}`.trim(),
-      })}; path=/; max-age=86400; SameSite=Lax`;
+      document.cookie = `cortex_access_token=${encodeURIComponent(accessToken)}; path=/; max-age=86400; SameSite=Lax`;
+      document.cookie = `cortex_refresh_token=${encodeURIComponent(refreshToken)}; path=/; max-age=604800; SameSite=Lax`;
+      document.cookie = "cortex_auth=true; path=/; max-age=86400; SameSite=Lax";
     }
   }
 
@@ -147,17 +162,16 @@ export async function loginWithApi(credentials: { email: string; password: strin
   }
 
   // Determine redirection based on user role
-  let redirectTo = "/dashboard";
+  let redirectTo = "/questions";
   const userRole = user.role.toUpperCase();
   if (userRole === "ADMIN") {
-    redirectTo = "/admin/dashboard";
-  } else if (userRole === "INSTRUCTOR") {
-    redirectTo = "/instructor/dashboard";
+    redirectTo = "/admin";
   }
 
   return {
     user,
     accessToken,
+    refreshToken,
     redirectTo,
   };
 }
@@ -204,8 +218,10 @@ export const authService = {
     const res = await loginWithApi(data);
     return {
       accessToken: res.accessToken,
+      refreshToken: res.refreshToken,
       tokenType: "Bearer",
       expiresIn: 86400,
+      refreshExpiresIn: 604800,
       user: res.user,
     };
   },
@@ -236,8 +252,29 @@ export const authService = {
    * 5. Get current authenticated user profile -> GET /api/v1/auth/me
    */
   async getMe(): Promise<UserSummary> {
-    const user = await apiClient.get<UserSummary>("/auth/me");
-    if (user) {
+    const rawUser = await apiClient.get<Record<string, unknown>>("/auth/me");
+    const avatar =
+      (rawUser.avatarUrl as string) ||
+      (rawUser.profileImageUrl as string) ||
+      (rawUser.avatar as string) ||
+      undefined;
+
+    const user: UserSummary = {
+      id: String(rawUser.id || ""),
+      firstName: String(rawUser.firstName || ""),
+      lastName: String(rawUser.lastName || ""),
+      fullName:
+        String(rawUser.fullName || "").trim() ||
+        [rawUser.firstName, rawUser.lastName].filter(Boolean).join(" "),
+      username: String(rawUser.username || ""),
+      email: String(rawUser.email || ""),
+      role: String(rawUser.role || "STUDENT").toUpperCase() as "STUDENT" | "INSTRUCTOR" | "ADMIN",
+      avatar,
+      avatarUrl: avatar,
+      profileImageUrl: avatar,
+    };
+
+    if (user.id) {
       useAuthStore.getState().setUser(user);
     }
     return user;

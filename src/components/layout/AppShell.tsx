@@ -32,27 +32,25 @@ export function AppShell({
   const authUser = useAuthStore((s) => s.user);
 
   useEffect(() => {
-    // Keep avatar and profile in sync with Spring Boot REST API
+    // Keep shell identity in sync with the latest profile state from the API.
     profileService
       .getMyProfile()
       .then((profile) => {
-        if (profile?.avatarUrl) {
-          const current = useAuthStore.getState().user;
-          const [fName, ...lParts] = (profile.fullName || "").split(" ");
-          useAuthStore.getState().setUser({
-            id: profile.id || current?.id || "",
-            firstName: fName || current?.firstName || "",
-            lastName: lParts.join(" ") || current?.lastName || "",
-            username: profile.username || current?.username || "",
-            email: profile.email || current?.email || "",
-            role: (profile.role || current?.role || "STUDENT") as
-              | "STUDENT"
-              | "INSTRUCTOR"
-              | "ADMIN",
-            avatar: profile.avatarUrl,
-            profileImageUrl: profile.avatarUrl,
-          });
-        }
+        const current = useAuthStore.getState().user;
+        const [fName, ...lParts] = (profile.fullName || "").trim().split(/\s+/).filter(Boolean);
+        useAuthStore.getState().setUser({
+          id: profile.id || current?.id || "",
+          firstName: fName || current?.firstName || "",
+          lastName: lParts.join(" ") || current?.lastName || "",
+          username: profile.username || current?.username || "",
+          email: profile.email || current?.email || "",
+          role: (profile.role || current?.role || "STUDENT") as
+            | "STUDENT"
+            | "INSTRUCTOR"
+            | "ADMIN",
+          avatar: profile.avatarUrl || current?.avatar,
+          profileImageUrl: profile.avatarUrl || current?.profileImageUrl,
+        });
       })
       .catch(() => {
         // Silently ignore if offline or unauthenticated

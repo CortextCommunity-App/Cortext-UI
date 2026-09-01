@@ -15,6 +15,7 @@ export interface AuthState {
   redirectTo?: string;
   user?: UserSummary;
   accessToken?: string;
+  refreshToken?: string;
 }
 
 /**
@@ -49,7 +50,9 @@ export async function loginAction(
 
     const body = await res.json().catch(() => null);
 
-    if (!res.ok || !body || (body.success === false && !body.data)) {
+    const payload = body?.payload || body?.data || body;
+
+    if (!res.ok || !body || (body.success === false && !payload)) {
       const firstError = body?.errors?.[0];
       const errorMsg =
         typeof firstError === "object" && firstError !== null
@@ -65,14 +68,14 @@ export async function loginAction(
     }
 
     const token =
-      body?.data?.accessToken ||
-      body?.accessToken ||
-      body?.data?.token ||
-      body?.token ||
-      body?.data?.access_token ||
-      body?.access_token ||
-      body?.data?.jwt ||
-      body?.jwt;
+      payload?.accessToken ||
+      payload?.token ||
+      payload?.access_token ||
+      payload?.jwt;
+
+    const refreshToken =
+      payload?.refreshToken ||
+      payload?.refresh_token;
 
     if (!token) {
       return {
@@ -82,11 +85,9 @@ export async function loginAction(
     }
 
     const rawUser =
-      body?.data?.user ||
-      body?.user ||
-      body?.data?.userInfo ||
-      body?.userInfo ||
-      body?.data;
+      payload?.user ||
+      payload?.userInfo ||
+      payload;
 
     const user: UserSummary = {
       id: String(rawUser?.id || rawUser?.userId || "user-1"),
@@ -110,6 +111,21 @@ export async function loginAction(
           | "STUDENT"
           | "INSTRUCTOR"
           | "ADMIN") || "STUDENT",
+      fullName:
+        String(rawUser.fullName || "").trim() ||
+        [rawUser.firstName, rawUser.lastName].filter(Boolean).join(" "),
+      avatar:
+        rawUser.avatarUrl ||
+        rawUser.profileImageUrl ||
+        rawUser.avatar,
+      avatarUrl:
+        rawUser.avatarUrl ||
+        rawUser.profileImageUrl ||
+        rawUser.avatar,
+      profileImageUrl:
+        rawUser.profileImageUrl ||
+        rawUser.avatarUrl ||
+        rawUser.avatar,
     };
 
     // Set secure HTTP-only cookie on the Next.js server
@@ -119,8 +135,18 @@ export async function loginAction(
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       path: "/",
-      maxAge: 60 * 60 * 24 * 7, // 7 days
+      maxAge: 60 * 60, // 1 hour
     });
+
+    if (refreshToken) {
+      cookieStore.set("cortex_refresh_token", refreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 7,
+      });
+    }
 
     cookieStore.set("cortex_auth", "true", {
       httpOnly: false,
@@ -139,6 +165,7 @@ export async function loginAction(
       redirectTo,
       user,
       accessToken: token,
+      refreshToken,
     };
   } catch (err: unknown) {
     const errorMsg =
@@ -437,6 +464,7 @@ export async function logoutAction(): Promise<void> {
   }
 
   cookieStore.delete("cortex_access_token");
+  cookieStore.delete("cortex_refresh_token");
   cookieStore.delete("cortex_auth");
   redirect("/login");
 }

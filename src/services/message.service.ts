@@ -19,6 +19,7 @@ export interface Message {
   isRead?: boolean;
   status?: "sent" | "delivered" | "read";
   reactions?: Record<string, number>;
+  reactionUserIds?: Record<string, string[]>;
 }
 
 export interface Conversation {
@@ -97,11 +98,12 @@ function normalizeConversation(c: Record<string, unknown>): Conversation {
     : Array.isArray(c?.members)
       ? (c.members as Record<string, unknown>[])
       : [];
+  const conversationType = String(c?.conversationType || c?.type || "").toUpperCase();
 
   return {
     id: String(c?.id || c?.conversationId || c?._id || ""),
-    title: (c?.title as string) || undefined,
-    isGroup: Boolean(c?.isGroup ?? c?.group ?? rawParts.length > 2),
+    title: (c?.title as string) || (c?.name as string) || undefined,
+    isGroup: Boolean(c?.isGroup ?? c?.group ?? (conversationType ? conversationType === "GROUP" : rawParts.length > 2)),
     participants: rawParts.map(normalizeParticipant),
     lastMessage: extractLastMessageContent(c),
     lastMessageTimestamp: (c?.lastMessageTimestamp ||
@@ -169,6 +171,7 @@ function normalizeMessage(m: Record<string, unknown>): Message {
 
   const reactionsRaw = m?.reactions;
   let reactions: Record<string, number> = {};
+  const reactionUserIds: Record<string, string[]> = {};
   if (reactionsRaw && typeof reactionsRaw === "object") {
     if (Array.isArray(reactionsRaw)) {
       reactionsRaw.forEach((r: Record<string, unknown>) => {
@@ -180,6 +183,9 @@ function normalizeMessage(m: Record<string, unknown>): Message {
               ? r.userIds.length
               : 1;
         if (emoji) reactions[emoji] = count;
+        if (emoji && Array.isArray(r?.userIds)) {
+          reactionUserIds[emoji] = r.userIds.map(String);
+        }
       });
     } else {
       reactions = reactionsRaw as Record<string, number>;
@@ -220,6 +226,7 @@ function normalizeMessage(m: Record<string, unknown>): Message {
     isRead,
     status,
     reactions,
+    reactionUserIds,
   };
 }
 
@@ -299,9 +306,9 @@ export const messageService = {
     return normalizeMessage(raw);
   },
 
-  // POST /api/v1/messages/{messageId}/react
+  // POST /api/v1/messages/{messageId}/reactions
   async reactToMessage(messageId: string, reactionType: string): Promise<Message> {
-    const res = await apiClient.post<Record<string, unknown>>(`/messages/${messageId}/react`, {
+    const res = await apiClient.post<Record<string, unknown>>(`/messages/${messageId}/reactions`, {
       reactionType,
       emoji: reactionType,
     });

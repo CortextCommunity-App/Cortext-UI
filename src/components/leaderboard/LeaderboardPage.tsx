@@ -34,18 +34,11 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import {
-  buildLeaderboardEntries,
-  type LeaderboardEntry,
-  type LeaderboardMetric,
-  type LeaderboardRoleFilter,
-  type LeaderboardTimeframe,
-} from "@/lib/leaderboard";
-import type { MockUser } from "@/lib/mock-users";
-import { mockUsers } from "@/lib/mock-users";
-import { useReputationStore } from "@/store/use-reputation-store";
+import { type LeaderboardEntry, type LeaderboardRoleFilter, type LeaderboardTimeframe } from "@/lib/leaderboard";
 import { useTranslation } from "@/providers/TranslationProvider";
-import { profileService, normalizeLeaderboardItem } from "@/services/profile.service";
+import { normalizeLeaderboardItem } from "@/services/profile.service";
+import { leaderboardService } from "@/services/leaderboard.service";
+import { useAuthStore } from "@/store/useAuthStore";
 import { cn } from "@/lib/utils";
 
 const jetbrainsMono = JetBrains_Mono({
@@ -53,10 +46,6 @@ const jetbrainsMono = JetBrains_Mono({
   weight: ["400", "500", "600", "700", "800"],
   display: "swap",
 });
-
-type LeaderboardPageProps = {
-  currentUser: MockUser;
-};
 
 const roleFilterOptions: Array<{ label: string; value: LeaderboardRoleFilter }> = [
   { label: "All Roles", value: "all" },
@@ -113,10 +102,9 @@ function getInitials(name: string) {
     .toUpperCase();
 }
 
-export function LeaderboardPage({ currentUser }: LeaderboardPageProps) {
+export function LeaderboardPage() {
   const { dict } = useTranslation();
   const [roleFilter, setRoleFilter] = useState<LeaderboardRoleFilter>("all");
-  const [metric] = useState<LeaderboardMetric>("reputation");
   const [timeframe, setTimeframe] = useState<LeaderboardTimeframe>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [scoringModalOpen, setScoringModalOpen] = useState(false);
@@ -124,45 +112,22 @@ export function LeaderboardPage({ currentUser }: LeaderboardPageProps) {
   const itemsPerPage = 8;
 
   const deferredSearchQuery = useDeferredValue(searchQuery);
-  const hasHydrated = useReputationStore((state) => state.hasHydrated);
-  const userStates = useReputationStore((state) => state.userStates);
-  const events = useReputationStore((state) => state.events);
+  const currentUserId = useAuthStore((state) => state.user?.id);
 
   const [liveEntries, setLiveEntries] = useState<LeaderboardEntry[] | null>(null);
-
-  useEffect(() => {
-    useReputationStore.persist.rehydrate();
-  }, []);
 
   useEffect(() => {
     let isCurrent = true;
     async function fetchLeaderboard() {
       try {
-        const payload = await profileService.getLeaderboard({
-          timeframe,
-          role: roleFilter === "all" ? undefined : roleFilter,
+        const payload = await leaderboardService.getLeaderboard({
+          timeframe: timeframe === "all" ? "all_time" : timeframe,
+          role: roleFilter === "all" ? undefined : roleFilter.toUpperCase() as "STUDENT" | "INSTRUCTOR",
+          size: 50,
         });
-        const anyPayload = payload as Record<string, unknown>;
-        let items: import("@/services/profile.service").RawLeaderboardItem[] = [];
-
-        if (Array.isArray(payload)) {
-          items = payload;
-        } else if (anyPayload && Array.isArray(anyPayload.content)) {
-          items = anyPayload.content as import("@/services/profile.service").RawLeaderboardItem[];
-        } else if (anyPayload && anyPayload.payload && Array.isArray((anyPayload.payload as Record<string, unknown>).content)) {
-          items = (anyPayload.payload as { content: import("@/services/profile.service").RawLeaderboardItem[] }).content;
-        } else if (anyPayload && Array.isArray(anyPayload.payload)) {
-          items = anyPayload.payload as import("@/services/profile.service").RawLeaderboardItem[];
-        } else if (anyPayload && Array.isArray(anyPayload.data)) {
-          items = anyPayload.data as import("@/services/profile.service").RawLeaderboardItem[];
-        }
-
-        if (items.length > 0 && isCurrent) {
-          const normalized = items.map((item, idx) => normalizeLeaderboardItem(item, idx));
-          setLiveEntries(normalized);
-        }
+        if (isCurrent) setLiveEntries(payload.content.map((item, idx) => normalizeLeaderboardItem(item, idx)));
       } catch (err) {
-        console.warn("Spring Boot GET /api/v1/leaderboard warning:", err);
+        if (isCurrent) setLiveEntries([]);
       }
     }
     fetchLeaderboard();
@@ -172,21 +137,11 @@ export function LeaderboardPage({ currentUser }: LeaderboardPageProps) {
   }, [timeframe, roleFilter]);
 
   const rankingEntries = useMemo(() => {
-    if (liveEntries && liveEntries.length > 0) {
-      return liveEntries;
-    }
-    return buildLeaderboardEntries({
-      users: mockUsers,
-      userStates: hasHydrated ? userStates : undefined,
-      events: hasHydrated ? events : undefined,
-      roleFilter,
-      metric,
-      timeframe,
-    });
-  }, [events, hasHydrated, liveEntries, metric, roleFilter, timeframe, userStates]);
+    return liveEntries ?? [];
+  }, [liveEntries]);
 
   const visibleEntries = useMemo(() => {
-    if (liveEntries && liveEntries.length > 0) {
+    if (liveEntries) {
       if (!deferredSearchQuery.trim()) return liveEntries;
       const q = deferredSearchQuery.toLowerCase();
       return liveEntries.filter(
@@ -195,16 +150,8 @@ export function LeaderboardPage({ currentUser }: LeaderboardPageProps) {
           e.user.username.toLowerCase().includes(q)
       );
     }
-    return buildLeaderboardEntries({
-      users: mockUsers,
-      userStates: hasHydrated ? userStates : undefined,
-      events: hasHydrated ? events : undefined,
-      roleFilter,
-      metric,
-      timeframe,
-      searchQuery: deferredSearchQuery,
-    });
-  }, [deferredSearchQuery, events, hasHydrated, liveEntries, metric, roleFilter, timeframe, userStates]);
+    return [];
+  }, [deferredSearchQuery, liveEntries]);
 
   const topThreeEntries = rankingEntries.slice(0, 3);
   const remainingEntries = visibleEntries;
@@ -271,7 +218,7 @@ export function LeaderboardPage({ currentUser }: LeaderboardPageProps) {
             const isFirst = entry.rank === 1;
             const isSecond = entry.rank === 2;
             const isThird = entry.rank === 3;
-            const isCurrentUser = entry.user.id === currentUser.id;
+            const isCurrentUser = entry.user.id === currentUserId;
             const href = isCurrentUser ? "/profile" : `/users/${entry.user.username}`;
             const verifiedCount = Math.round(entry.acceptedAnswers * 0.7) || 1;
 
@@ -357,6 +304,11 @@ export function LeaderboardPage({ currentUser }: LeaderboardPageProps) {
                         >
                           {entry.roleLabel}
                         </Badge>
+                        {entry.user.department && (
+                          <Badge variant="outline" className="rounded-md px-1.5 py-0 text-[10px] font-mono text-slate-600">
+                            {entry.user.department}
+                          </Badge>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -508,7 +460,7 @@ export function LeaderboardPage({ currentUser }: LeaderboardPageProps) {
               </TableHeader>
               <TableBody>
                 {paginatedEntries.map((entry) => {
-                  const isCurrentUser = entry.user.id === currentUser.id;
+                  const isCurrentUser = entry.user.id === currentUserId;
                   const href = isCurrentUser ? "/profile" : `/users/${entry.user.username}`;
                   const formattedRank = entry.rank < 10 ? `#0${entry.rank}` : `#${entry.rank}`;
                   const verifiedCount = Math.round(entry.acceptedAnswers * 0.7) || 0;
@@ -575,6 +527,11 @@ export function LeaderboardPage({ currentUser }: LeaderboardPageProps) {
                               {isCurrentUser && (
                                 <Badge className="rounded-md border-0 bg-blue-600 px-1.5 py-0 text-[9px] text-white font-mono font-bold shadow-none">
                                   YOU
+                                </Badge>
+                              )}
+                              {entry.user.department && (
+                                <Badge variant="outline" className="hidden md:inline-flex rounded-md px-1.5 py-0 text-[9px] font-mono text-slate-600">
+                                  {entry.user.department}
                                 </Badge>
                               )}
                             </div>

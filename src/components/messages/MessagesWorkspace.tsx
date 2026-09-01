@@ -144,6 +144,7 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
   const [isSending, setIsSending] = useState(false);
   const [showMobileChat, setShowMobileChat] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
 
   // Direct 1-on-1 Chat dialog state
   const [showNewDirectChat, setShowNewDirectChat] = useState(false);
@@ -182,6 +183,28 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
   useEffect(() => {
     scrollToBottom(false);
   }, [sortedMessages, scrollToBottom]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const syncViewportState = () => {
+      const compact = window.innerWidth < 1024;
+      setIsCompactViewport(compact);
+      if (!compact) {
+        setShowMobileChat(false);
+      }
+      if (window.innerWidth < 768) {
+        setIsSidebarCollapsed(false);
+      }
+    };
+
+    syncViewportState();
+    window.addEventListener("resize", syncViewportState);
+
+    return () => window.removeEventListener("resize", syncViewportState);
+  }, []);
 
   // 1. Fetch Messages for active conversation
   const loadMessages = useCallback(async (conversationId: string) => {
@@ -230,10 +253,14 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
         const exists = convos.some((c) => String(c.id) === String(targetId));
         const resolvedId = exists ? String(targetId) : String(convos[0].id);
         setActiveConversationId(resolvedId);
+        if (isCompactViewport) {
+          setShowMobileChat(Boolean(selectId));
+        }
         await loadMessages(resolvedId);
       } else {
         setActiveConversationId(null);
         setMessages([]);
+        setShowMobileChat(false);
       }
     } catch {
       sileo.error({
@@ -243,7 +270,7 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
     } finally {
       setIsLoadingConversations(false);
     }
-  }, [loadMessages]);
+  }, [isCompactViewport, loadMessages]);
 
   // Silent Background Refetches (no spinner flickers)
   const refreshConversationsSilently = useCallback(async () => {
@@ -397,6 +424,7 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
 
       setShowNewDirectChat(false);
       setDirectSearchQuery("");
+      setDirectSearchResults(availableUsers.filter((u) => String(u.id || u.userId) !== myId));
 
       await loadConversations(newId);
       if (newId) {
@@ -493,7 +521,8 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
     );
 
     try {
-      await messageService.reactToMessage(messageId, emoji);
+      const updated = await messageService.reactToMessage(messageId, emoji);
+      setMessages((prev) => prev.map((message) => message.id === messageId ? updated : message));
     } catch {
       sileo.error({
         title: "Reaction Error",
@@ -622,8 +651,8 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
       <div
         className={cn(
           "flex flex-col border-r border-slate-200/80 bg-slate-50/50 transition-all duration-200 ease-in-out shrink-0",
-          isSidebarCollapsed ? "w-16 md:w-20" : "w-full md:w-80 lg:w-96",
-          showMobileChat ? "hidden md:flex" : "flex"
+          isSidebarCollapsed ? "w-16 lg:w-20" : "w-full md:w-80 lg:w-96",
+          showMobileChat ? "hidden lg:flex" : "flex"
         )}
       >
         {/* Sidebar Header */}
@@ -679,7 +708,7 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
                 variant="ghost"
                 size="sm"
                 onClick={() => setIsSidebarCollapsed(true)}
-                className="hidden md:flex h-8 w-8 p-0 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl"
+                className="hidden lg:flex h-8 w-8 p-0 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl"
                 title="Collapse Sidebar"
               >
                 <SidebarSimple size={18} />
@@ -847,7 +876,7 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
       <div
         className={cn(
           "flex-1 flex flex-col min-w-0 bg-white",
-          !showMobileChat && !activeConversationId ? "hidden md:flex" : "flex"
+          !showMobileChat && !activeConversationId && isCompactViewport ? "hidden" : "flex"
         )}
       >
         {activeConversation ? (
@@ -873,7 +902,7 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
                     variant="ghost"
                     size="sm"
                     onClick={() => setIsSidebarCollapsed(false)}
-                    className="hidden md:flex h-8 w-8 p-0 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl shrink-0"
+                    className="hidden lg:flex h-8 w-8 p-0 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl shrink-0"
                     title="Expand Sidebar"
                   >
                     <SidebarSimple size={18} />
@@ -1099,7 +1128,12 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
                               {Object.entries(msg.reactions).map(([emoji, count]) => (
                                 <span
                                   key={emoji}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-slate-200 bg-white text-[11px] font-mono shadow-2xs"
+                                  className={cn(
+                                    "inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-mono shadow-2xs",
+                                    msg.reactionUserIds?.[emoji]?.includes(myId)
+                                      ? "border-blue-300 bg-blue-50 text-blue-800"
+                                      : "border-slate-200 bg-white"
+                                  )}
                                 >
                                   <span>{emoji}</span>
                                   <span className="font-semibold text-slate-700">{count}</span>

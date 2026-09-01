@@ -159,6 +159,14 @@ export function AccountSettingsWorkspace({
     loadFreshProfile();
   }, [reset]);
 
+  useEffect(() => {
+    return () => {
+      if (avatarPreviewUrl?.startsWith("blob:")) {
+        URL.revokeObjectURL(avatarPreviewUrl);
+      }
+    };
+  }, [avatarPreviewUrl]);
+
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
   async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
@@ -182,6 +190,10 @@ export function AccountSettingsWorkspace({
     }
 
     // 1. Instant local preview
+    if (avatarPreviewUrl?.startsWith("blob:")) {
+      URL.revokeObjectURL(avatarPreviewUrl);
+    }
+
     const previewUrl = URL.createObjectURL(file);
     setAvatarPreviewUrl(previewUrl);
     setAvatarFile(file);
@@ -191,7 +203,12 @@ export function AccountSettingsWorkspace({
     try {
       const uploadedUrl = await profileService.uploadAvatar(file);
       if (uploadedUrl) {
+        URL.revokeObjectURL(previewUrl);
         setAvatarPreviewUrl(uploadedUrl);
+        setAvatarFile(null);
+        if (fileInputRef.current) {
+          fileInputRef.current.value = "";
+        }
 
         // Update central auth store immediately so TopNavbar updates
         if (authUser) {
@@ -219,6 +236,9 @@ export function AccountSettingsWorkspace({
   }
 
   function handleRemoveAvatar() {
+    if (avatarPreviewUrl?.startsWith("blob:")) {
+      URL.revokeObjectURL(avatarPreviewUrl);
+    }
     setAvatarPreviewUrl(undefined);
     setAvatarFile(null);
     if (fileInputRef.current) {
@@ -301,6 +321,9 @@ export function AccountSettingsWorkspace({
         setAvatarPreviewUrl(updated.avatarUrl);
       }
       setAvatarFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
 
       sileo.success({
         title: "Profile Updated Successfully",

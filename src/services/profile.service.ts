@@ -42,6 +42,7 @@ export interface UpdateProfileRequest {
 export interface LeaderboardQueryParams {
   timeframe?: string;
   role?: string;
+  department?: string;
   page?: number;
   size?: number;
 }
@@ -57,6 +58,7 @@ export interface RawLeaderboardItem {
   username?: string;
   email?: string;
   role?: string;
+  department?: string;
   reputation?: number;
   reputationScore?: number;
   points?: number;
@@ -70,6 +72,12 @@ export interface RawLeaderboardItem {
   profileImageUrl?: string;
   techStack?: string[] | string;
 }
+
+type PageLike<T> = {
+  content?: T[];
+  payload?: T[];
+  data?: T[];
+};
 
 function normalizeRole(roleRaw?: string): "STUDENT" | "INSTRUCTOR" | "ADMIN" {
   const cleaned = String(roleRaw || "student").replace(/^ROLE_/i, "").toUpperCase();
@@ -176,7 +184,7 @@ export function normalizeLeaderboardItem(item: RawLeaderboardItem, index: number
     university: "",
     major: "",
     year: "",
-    department: "",
+    department: item.department || "",
     location: "",
     learningFocus: "",
     careerGoal: "",
@@ -317,10 +325,7 @@ export const profileService = {
   async searchProfiles(query: string): Promise<RawLeaderboardItem[]> {
     const q = query.trim();
     try {
-      const res = await apiClient.get<
-        | Record<string, unknown>[]
-        | { content?: Record<string, unknown>[]; payload?: Record<string, unknown>[]; data?: Record<string, unknown>[] }
-      >("/profiles/search", {
+      const res = await apiClient.get<Record<string, unknown>[] | PageLike<Record<string, unknown>>>("/profiles/search", {
         params: { q },
       });
 
@@ -345,7 +350,7 @@ export const profileService = {
 
   // Fetch leaderboard rankings from GET /api/v1/leaderboard
   async getLeaderboard(params?: LeaderboardQueryParams) {
-    return apiClient.get<RawLeaderboardItem[] | { content: RawLeaderboardItem[] }>("/leaderboard", {
+    return apiClient.get<RawLeaderboardItem[] | PageLike<RawLeaderboardItem>>("/leaderboard", {
       params: params as Record<string, string | number | boolean | undefined | null>,
     });
   },

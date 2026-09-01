@@ -77,17 +77,21 @@ export interface UserSummary {
   id: string;
   firstName: string;
   lastName: string;
+  fullName?: string;
   username: string;
   email: string;
   role: 'STUDENT' | 'INSTRUCTOR' | 'ADMIN';
   avatar?: string;
+  avatarUrl?: string;
   profileImageUrl?: string;
 }
 
 export interface AuthResponse {
   accessToken: string;
+  refreshToken: string;
   tokenType: string;
   expiresIn: number;
+  refreshExpiresIn: number;
   user: UserSummary;
 }
 

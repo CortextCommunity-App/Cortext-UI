@@ -37,7 +37,6 @@ function isAuthRoute(pathname: string) {
 export function proxy(request: NextRequest) {
   const token =
     request.cookies.get("cortex_access_token")?.value ||
-    request.cookies.get("cortex_auth")?.value ||
     request.cookies.get("authjs.session-token")?.value ||
     request.cookies.get("__Secure-authjs.session-token")?.value ||
     request.cookies.get("next-auth.session-token")?.value ||

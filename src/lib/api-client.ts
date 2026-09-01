@@ -7,6 +7,8 @@ export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ||
   "http://localhost:8080/api/v1";
 
+let refreshRequestPromise: Promise<string | null> | null = null;
+
 /**
  * Helper to get cookie by name
  */
@@ -58,9 +60,138 @@ async function resolveAuthToken(): Promise<string | null> {
   return null;
 }
 
+async function resolveRefreshToken(): Promise<string | null> {
+  if (typeof window === "undefined") {
+    try {
+      const { cookies } = await import("next/headers");
+      const cookieStore = await cookies();
+      const cookieToken = cookieStore.get("cortex_refresh_token")?.value;
+      if (cookieToken) return decodeURIComponent(cookieToken);
+    } catch {
+      // Ignore outside request context
+    }
+    return null;
+  }
+
+  const cookieToken = getCookie("cortex_refresh_token");
+  if (cookieToken) return cookieToken;
+
+  const localToken = localStorage.getItem("cortex_refresh_token");
+  return localToken || null;
+}
+
+function persistClientTokens(accessToken: string, refreshToken?: string | null) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  localStorage.setItem("cortex_access_token", accessToken);
+  localStorage.setItem("cortex_auth_token", accessToken);
+  localStorage.setItem("accessToken", accessToken);
+  localStorage.setItem("token", accessToken);
+
+  if (refreshToken) {
+    localStorage.setItem("cortex_refresh_token", refreshToken);
+  }
+
+  if (typeof document !== "undefined") {
+    document.cookie = `cortex_access_token=${encodeURIComponent(accessToken)}; path=/; max-age=86400; SameSite=Lax`;
+    if (refreshToken) {
+      document.cookie = `cortex_refresh_token=${encodeURIComponent(refreshToken)}; path=/; max-age=604800; SameSite=Lax`;
+    }
+    document.cookie = "cortex_auth=true; path=/; max-age=86400; SameSite=Lax";
+  }
+}
+
+function clearClientTokens() {
+  if (typeof window !== "undefined") {
+    localStorage.removeItem("cortex_access_token");
+    localStorage.removeItem("cortex_auth_token");
+    localStorage.removeItem("cortex_refresh_token");
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("token");
+  }
+
+  if (typeof document !== "undefined") {
+    document.cookie = "cortex_access_token=; path=/; max-age=0";
+    document.cookie = "cortex_refresh_token=; path=/; max-age=0";
+    document.cookie = "cortex_auth=; path=/; max-age=0";
+  }
+}
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (refreshRequestPromise) {
+    return refreshRequestPromise;
+  }
+
+  refreshRequestPromise = (async () => {
+    const refreshToken = await resolveRefreshToken();
+    if (!refreshToken) {
+      return null;
+    }
+
+    const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ refreshToken }),
+    }).catch(() => null);
+
+    if (!response?.ok) {
+      return null;
+    }
+
+    const body = (await response.json().catch(() => null)) as
+      | { payload?: Record<string, unknown>; data?: Record<string, unknown> }
+      | Record<string, unknown>
+      | null;
+
+    const payload =
+      (body && "payload" in body && body.payload && typeof body.payload === "object"
+        ? body.payload
+        : null) ||
+      (body && "data" in body && body.data && typeof body.data === "object"
+        ? body.data
+        : null) ||
+      (body && typeof body === "object" ? body : null);
+
+    if (!payload) {
+      return null;
+    }
+
+    const payloadRecord = payload as Record<string, unknown>;
+
+    const nextAccessToken =
+      (payloadRecord.accessToken as string) ||
+      (payloadRecord.token as string) ||
+      (payloadRecord.access_token as string) ||
+      null;
+
+    const nextRefreshToken =
+      (payloadRecord.refreshToken as string) ||
+      (payloadRecord.refresh_token as string) ||
+      null;
+
+    if (!nextAccessToken) {
+      return null;
+    }
+
+    persistClientTokens(nextAccessToken, nextRefreshToken);
+    return nextAccessToken;
+  })();
+
+  try {
+    return await refreshRequestPromise;
+  } finally {
+    refreshRequestPromise = null;
+  }
+}
+
 export interface FetchOptions extends Omit<RequestInit, "body"> {
   params?: Record<string, string | number | boolean | undefined | null>;
   body?: unknown;
+  skipAuthRefresh?: boolean;
 }
 
 export class ApiError extends Error {
@@ -84,7 +215,7 @@ export async function fetchApi<T = unknown>(
   endpoint: string,
   options: FetchOptions = {}
 ): Promise<T> {
-  const { params, body, headers = {}, ...customConfig } = options;
+  const { params, body, headers = {}, skipAuthRefresh = false, ...customConfig } = options;
 
   let url = endpoint.startsWith("http")
     ? endpoint
@@ -156,6 +287,7 @@ export async function fetchApi<T = unknown>(
   if (!response.ok) {
     const isAuthEndpoint =
       url.includes("/auth/login") ||
+      url.includes("/auth/refresh") ||
       url.includes("/auth/register") ||
       url.includes("/auth/verify-otp") ||
       url.includes("/auth/forgot-password") ||
@@ -166,17 +298,24 @@ export async function fetchApi<T = unknown>(
       errorPayload?.message ||
       (typeof data === "string" && data ? data : `Request failed with status ${response.status}`);
 
+    if (response.status === 401 && !isAuthEndpoint && !skipAuthRefresh) {
+      const refreshedAccessToken = await refreshAccessToken();
+
+      if (refreshedAccessToken) {
+        return fetchApi<T>(endpoint, {
+          ...options,
+          headers: {
+            ...(headers as Record<string, string>),
+            Authorization: `Bearer ${refreshedAccessToken}`,
+          },
+          skipAuthRefresh: true,
+        });
+      }
+    }
+
     if (response.status === 401 && !isAuthEndpoint) {
       if (typeof window !== "undefined") {
-        localStorage.removeItem("cortex_access_token");
-        localStorage.removeItem("cortex_auth_token");
-        localStorage.removeItem("accessToken");
-        localStorage.removeItem("token");
-
-        if (typeof document !== "undefined") {
-          document.cookie = "cortex_access_token=; path=/; max-age=0";
-          document.cookie = "cortex_auth=; path=/; max-age=0";
-        }
+        clearClientTokens();
 
         try {
           await signOut({ redirect: false, callbackUrl: "/login" });

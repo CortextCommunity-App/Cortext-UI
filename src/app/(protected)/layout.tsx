@@ -2,7 +2,6 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { AppShell } from "@/components/layout/AppShell";
-import { getCurrentMockUser } from "@/lib/mock-users";
 import type { UserRole } from "@/types/auth";
 
 import { profileService } from "@/services/profile.service";
@@ -13,9 +12,7 @@ export default async function ProtectedLayout({
   children: React.ReactNode;
 }>) {
   const cookieStore = await cookies();
-  const token =
-    cookieStore.get("cortex_access_token")?.value ||
-    cookieStore.get("cortex_auth")?.value;
+  const token = cookieStore.get("cortex_access_token")?.value;
   const session = await auth();
 
   if (!token && !session?.user) {
@@ -39,22 +36,20 @@ export default async function ProtectedLayout({
     }
   }
 
-  const currentUser = getCurrentMockUser(session);
   const userRole: UserRole =
-    session?.user?.role || (currentUser.role as UserRole) || "student";
+    session?.user?.role || "student";
 
   return (
     <AppShell
       role={userRole}
-      userId={session?.user?.id || currentUser.id}
-      userName={liveFullName || session?.user?.name || currentUser.fullName}
+      userId={session?.user?.id || undefined}
+      userName={liveFullName || session?.user?.name || "Community Member"}
       userImageUrl={
         liveAvatarUrl ||
         session?.user?.image ||
-        (token ? undefined : currentUser.profileImageUrl) ||
         undefined
       }
-      userTitle={session?.user?.title || currentUser.title}
+      userTitle={session?.user?.title || undefined}
     >
       {children}
     </AppShell>
