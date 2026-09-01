@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/api-client";
+import { ApiError, apiClient } from "@/lib/api-client";
 
 export interface Participant {
   id: string;
@@ -15,6 +15,7 @@ export interface Message {
   senderName: string;
   senderAvatar?: string;
   content: string;
+  isDeleted?: boolean;
   createdAt: string;
   isRead?: boolean;
   status?: "sent" | "delivered" | "read";
@@ -33,9 +34,14 @@ export interface Conversation {
 }
 
 export interface CreateConversationPayload {
-  participantIds: string[];
+  participantIds?: string[];
+  memberIds?: string[];
   isGroup?: boolean;
+  name?: string;
   title?: string;
+  topic?: string;
+  description?: string;
+  avatarUrl?: string;
 }
 
 function normalizeParticipant(p: Record<string, unknown>): Participant {
@@ -215,6 +221,7 @@ function normalizeMessage(m: Record<string, unknown>): Message {
     senderName: String(rawName).trim() || "User",
     senderAvatar,
     content: String(m?.content || m?.message || m?.text || m?.body || ""),
+    isDeleted: Boolean(m?.isDeleted ?? m?.is_deleted ?? String(m?.content || "") === "This message was deleted"),
     createdAt: String(
       m?.createdAt ||
         m?.created_at ||
@@ -231,6 +238,16 @@ function normalizeMessage(m: Record<string, unknown>): Message {
 }
 
 export const messageService = {
+  async uploadGroupAvatar(file: File): Promise<{ url: string }> {
+    const body = new FormData();
+    body.append("file", file);
+    return apiClient.post<{ url: string }>("/conversations/group-avatar", body);
+  },
+  async uploadAttachment(conversationId: string, file: File): Promise<{ url: string }> {
+    const body = new FormData();
+    body.append("file", file);
+    return apiClient.post<{ url: string }>(`/conversations/${conversationId}/attachments`, body);
+  },
   // GET /api/v1/conversations
   async getConversations(): Promise<Conversation[]> {
     const res = await apiClient.get<
@@ -258,9 +275,40 @@ export const messageService = {
 
   // POST /api/v1/conversations
   async createConversation(payload: CreateConversationPayload): Promise<Conversation> {
-    const res = await apiClient.post<Record<string, unknown>>("/conversations", payload);
-    const raw = (res?.payload || res?.data || res) as Record<string, unknown>;
-    return normalizeConversation(raw);
+    const isGroup = Boolean(payload.isGroup);
+    const participantIds = (payload.participantIds || []).map(String);
+    const memberIds = (payload.memberIds || participantIds).map(String);
+    const requestPayload = isGroup
+      ? {
+          name: payload.name || payload.title,
+          topic: payload.topic ?? "",
+          description: payload.description ?? "",
+          avatarUrl: payload.avatarUrl,
+          memberIds,
+        }
+      : {
+          name: payload.name || payload.title,
+          participantIds,
+          isGroup: false,
+        };
+
+    try {
+      const res = await apiClient.post<Record<string, unknown>>(
+        isGroup ? "/conversations/group" : "/conversations",
+        requestPayload
+      );
+      const raw = (res?.payload || res?.data || res) as Record<string, unknown>;
+      return normalizeConversation(raw);
+    } catch (error) {
+      if (error instanceof ApiError) {
+        console.error("Create conversation request failed", {
+          status: error.status,
+          data: error.data,
+          message: error.message,
+        });
+      }
+      throw error;
+    }
   },
 
   // GET /api/v1/conversations/{id}/messages
@@ -333,6 +381,10 @@ export const messageService = {
   // DELETE /api/v1/conversations/{id}
   async deleteConversation(conversationId: string): Promise<void> {
     return apiClient.delete(`/conversations/${conversationId}`);
+  },
+
+  async deleteMessage(conversationId: string, messageId: string): Promise<Message> {
+    return apiClient.delete<Message>(`/conversations/${conversationId}/messages/${messageId}`);
   },
 };
 

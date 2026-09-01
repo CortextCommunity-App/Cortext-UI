@@ -49,6 +49,10 @@ import {
 import { profileService, type RawLeaderboardItem } from "@/services/profile.service";
 import { useAuthStore } from "@/store/useAuthStore";
 import { cn } from "@/lib/utils";
+import { Paperclip, Trash2, Upload, Video } from "lucide-react";
+import { RichMessageContent } from "@/components/messages/RichMessageContent";
+import { VideoCallModal } from "@/components/messages/VideoCallModal";
+import { ApiError } from "@/lib/api-client";
 
 const QUICK_REACTION_EMOJIS = ["👍", "❤️", "😂", "🎉", "🔥", "🙏"] as const;
 
@@ -106,6 +110,36 @@ type MessagesWorkspaceProps = {
   };
 };
 
+function resolveConversationTitle(
+  conversation: Conversation,
+  currentUserId: string,
+  currentUsername: string,
+  currentFullName: string
+): string {
+  if (conversation.isGroup) {
+    return conversation.title || "Group Chat";
+  }
+
+  const participants = Array.isArray(conversation.participants) ? conversation.participants : [];
+  const otherParticipant =
+    participants.find((participant) => {
+      const participantId = String(participant.id || "").trim();
+      const participantName = String(participant.name || "").toLowerCase().trim();
+      return (
+        participantId !== currentUserId &&
+        participantName !== currentUsername &&
+        participantName !== currentFullName
+      );
+    }) || participants[0];
+
+  return (
+    otherParticipant?.name ||
+    conversation.title ||
+    participants.map((participant) => participant.name).filter(Boolean).join(", ") ||
+    "Direct Message"
+  );
+}
+
 export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
   const authUser = useAuthStore((state) => state.user);
 
@@ -156,12 +190,22 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
   // Group creation dialog state
   const [showCreateGroup, setShowCreateGroup] = useState(false);
   const [groupTitle, setGroupTitle] = useState("");
+  const [groupTopic, setGroupTopic] = useState("");
+  const [groupDescription, setGroupDescription] = useState("");
+  const [groupAvatarUrl, setGroupAvatarUrl] = useState("");
+  const [isUploadingGroupAvatar, setIsUploadingGroupAvatar] = useState(false);
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [availableUsers, setAvailableUsers] = useState<RawLeaderboardItem[]>([]);
   const [groupUserSearchQuery, setGroupUserSearchQuery] = useState("");
   const [isCreatingGroup, setIsCreatingGroup] = useState(false);
+  const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
+  const [attachmentPreviewUrl, setAttachmentPreviewUrl] = useState<string | null>(null);
+  const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null);
+  const [callRoomUrl, setCallRoomUrl] = useState<string | null>(null);
+  const [isCallOpen, setIsCallOpen] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const attachmentInputRef = useRef<HTMLInputElement | null>(null);
 
   // Auto scroll to bottom
   const scrollToBottom = useCallback((smooth = true) => {
@@ -508,6 +552,47 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
     }
   };
 
+  const uploadAttachment = async (file: File) => {
+    if (!activeConversationId || isUploadingAttachment) return;
+    const acceptedTypes = ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf", "text/plain", "application/zip", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+    if (!acceptedTypes.includes(file.type)) {
+      sileo.error({ title: "Unsupported attachment", description: "Choose an image, PDF, text, ZIP, or DOCX file." });
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      sileo.error({ title: "Attachment too large", description: "Attachments must be 10 MB or smaller." });
+      return;
+    }
+    setIsUploadingAttachment(true);
+    const preview = file.type.startsWith("image/") ? URL.createObjectURL(file) : null;
+    setAttachmentPreviewUrl(preview);
+    try {
+      const uploaded = await messageService.uploadAttachment(activeConversationId, file);
+      setDraftMessage(file.type.startsWith("image/") ? `![attachment](${uploaded.url})` : `[${file.name}](${uploaded.url})`);
+      if (preview) URL.revokeObjectURL(preview);
+      setAttachmentPreviewUrl(null);
+    } catch {
+      if (preview) URL.revokeObjectURL(preview);
+      setAttachmentPreviewUrl(null);
+      sileo.error({ title: "Upload failed", description: "The image could not be uploaded. Please try again." });
+    } finally {
+      setIsUploadingAttachment(false);
+    }
+  };
+
+  const handleStartVideoCall = async () => {
+    if (!activeConversationId) return;
+    const roomUrl = `https://meet.jit.si/cortex-room-${activeConversationId}`;
+    try {
+      await messageService.sendMessage(activeConversationId, `[VIDEO_CALL_INVITE]:${roomUrl}`);
+      await refreshMessagesSilently(activeConversationId);
+      setCallRoomUrl(roomUrl);
+      setIsCallOpen(true);
+    } catch {
+      sileo.error({ title: "Could not start call", description: "The invitation could not be sent to this conversation." });
+    }
+  };
+
   // 5. React to Message
   const handleReactToMessage = async (messageId: string, emoji: string) => {
     // Optimistic UI update
@@ -531,6 +616,22 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
     }
   };
 
+  const handleDeleteMessage = async (message: Message) => {
+    if (!activeConversationId || message.id.startsWith("temp-")) return;
+    if (!window.confirm("Delete message?")) return;
+    const previousMessages = messages;
+    setMessages((current) => current.map((entry) => entry.id === message.id
+      ? { ...entry, content: "This message was deleted", isDeleted: true, reactions: {} }
+      : entry));
+    try {
+      await messageService.deleteMessage(activeConversationId, message.id);
+      await refreshConversationsSilently();
+    } catch (error) {
+      setMessages(previousMessages);
+      sileo.error({ title: "Delete failed", description: error instanceof Error ? error.message : "Could not delete this message." });
+    }
+  };
+
   // 6. Create Group Conversation
   const handleCreateGroupSubmit = async () => {
     if (!groupTitle.trim()) {
@@ -545,9 +646,14 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
     setIsCreatingGroup(true);
     try {
       const created = await messageService.createConversation({
+        name: groupTitle.trim(),
         title: groupTitle.trim(),
         participantIds: selectedMemberIds,
+        memberIds: selectedMemberIds.filter((id) => String(id) !== myId),
         isGroup: true,
+        topic: groupTopic.trim() || undefined,
+        description: groupDescription.trim() || undefined,
+        avatarUrl: groupAvatarUrl || undefined,
       });
 
       sileo.success({
@@ -557,12 +663,26 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
 
       setShowCreateGroup(false);
       setGroupTitle("");
+      setGroupTopic("");
+      setGroupDescription("");
+      setGroupAvatarUrl("");
       setSelectedMemberIds([]);
       await loadConversations(created?.id ? String(created.id) : undefined);
-    } catch {
+    } catch (error) {
+      const description =
+        error instanceof ApiError
+          ? String(
+              (error.data as { message?: string; payload?: { message?: string } } | undefined)?.message ||
+                (error.data as { payload?: { message?: string } } | undefined)?.payload?.message ||
+                error.message ||
+                "Could not create group on server."
+            )
+          : "Could not create group on server.";
+
+      console.error("Create group failed", error);
       sileo.error({
         title: "Create Failed",
-        description: "Could not create group on server.",
+        description,
       });
     } finally {
       setIsCreatingGroup(false);
@@ -602,6 +722,13 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
           (p.name || "").toLowerCase() !== myFullName
       ) || activeConversation.participants[0] || null
     );
+  }, [activeConversation, myId, myUsername, myFullName]);
+
+  const activeConversationTitle = useMemo(() => {
+    if (!activeConversation) {
+      return "Direct Message";
+    }
+    return resolveConversationTitle(activeConversation, myId, myUsername, myFullName);
   }, [activeConversation, myId, myUsername, myFullName]);
 
   const filteredConversations = useMemo(() => {
@@ -761,10 +888,7 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
                 ) || participants[0];
 
               const displayTitle =
-                convo.title ||
-                convoOther?.name ||
-                participants.map((p) => p.name).filter(Boolean).join(", ") ||
-                "Direct Conversation";
+                resolveConversationTitle(convo, myId, myUsername, myFullName);
 
               const latestFromActive =
                 isSelected && sortedMessages.length > 0
@@ -910,7 +1034,7 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
                 )}
 
                 <UserAvatar
-                  name={activeConversation.title || otherParticipant?.name || "Direct Conversation"}
+                  name={activeConversationTitle}
                   imageUrl={otherParticipant?.avatarUrl}
                   size="md"
                   className="h-9 w-9 sm:h-10 sm:w-10 ring-1 ring-slate-200 shrink-0"
@@ -919,7 +1043,7 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h3 className="text-xs sm:text-sm font-bold text-[#082B63] truncate">
-                      {activeConversation.title || otherParticipant?.name || "Direct Conversation"}
+                      {activeConversationTitle}
                     </h3>
                     {otherParticipant?.role && !activeConversation.isGroup && (
                       <Badge
@@ -943,6 +1067,10 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
                 </div>
               </div>
 
+              <div className="flex items-center gap-1 shrink-0">
+              <Button variant="ghost" size="sm" onClick={handleStartVideoCall} className="h-8 w-8 p-0 text-blue-600 hover:bg-blue-50 rounded-xl" title="Start video and voice call">
+                <Video size={17} />
+              </Button>
               {/* Chat Actions Menu */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -959,7 +1087,13 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+              </div>
             </div>
+
+            <VideoCallModal open={isCallOpen} onOpenChange={setIsCallOpen} roomUrl={callRoomUrl} displayName={authUser?.fullName || currentUser.fullName} />
+            <Dialog open={Boolean(lightboxImageUrl)} onOpenChange={(open) => !open && setLightboxImageUrl(null)}>
+              <DialogContent className="max-w-4xl w-auto p-2 bg-black border-neutral-800"><DialogTitle className="sr-only">Attachment preview</DialogTitle><img src={lightboxImageUrl || ""} alt="Attachment preview" className="max-h-[85dvh] max-w-[90vw] rounded-lg object-contain" /></DialogContent>
+            </Dialog>
 
             {/* Messages Scroll Area */}
             <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 bg-slate-50/30">
@@ -1046,12 +1180,26 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
                           <div
                             className={cn(
                               "relative group rounded-2xl p-3 sm:p-3.5 text-xs sm:text-sm leading-relaxed shadow-2xs",
-                              isMine
+                              msg.isDeleted
+                                ? "bg-slate-100 text-slate-400 border border-slate-200 italic"
+                                : isMine
                                 ? "bg-[#0B3F8C] text-white rounded-tr-xs"
                                 : "bg-slate-100/90 text-slate-900 border border-slate-200/80 rounded-tl-xs"
                             )}
                           >
-                            <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                            {msg.isDeleted ? <span>This message was deleted</span> : <RichMessageContent content={msg.content} onImageClick={setLightboxImageUrl} onJoinCall={(url) => { setCallRoomUrl(url); setIsCallOpen(true); }} />}
+
+                            {isMine && !msg.isDeleted && (
+                              <button
+                                type="button"
+                                aria-label="Delete message"
+                                title="Delete message"
+                                onClick={() => void handleDeleteMessage(msg)}
+                                className="absolute -right-2 -top-2 hidden h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 shadow-sm transition hover:bg-rose-50 hover:text-rose-600 group-hover:flex"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            )}
 
                             {/* Timestamp & Telegram-style delivery/read receipt indicator */}
                             <div
@@ -1165,9 +1313,18 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
                 }}
                 className="flex items-center gap-2"
               >
+                <input ref={attachmentInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/plain,application/zip,.docx" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) uploadAttachment(file); event.currentTarget.value = ""; }} />
+                <Button type="button" variant="outline" size="icon" onClick={() => attachmentInputRef.current?.click()} disabled={isUploadingAttachment} className="h-10 sm:h-11 w-10 sm:w-11 rounded-xl shrink-0" title="Attach image">
+                  {isUploadingAttachment ? <ChatCircleDots size={17} className="animate-spin" /> : <Paperclip size={17} />}
+                </Button>
                 <Input
                   value={draftMessage}
                   onChange={(e) => setDraftMessage(e.target.value)}
+                  onPaste={(event) => {
+                    const image = Array.from(event.clipboardData.items).find((item) => item.type.startsWith("image/"));
+                    const file = image?.getAsFile();
+                    if (file) { event.preventDefault(); uploadAttachment(file); }
+                  }}
                   placeholder="Type a message..."
                   className="h-10 sm:h-11 rounded-xl border-slate-200 bg-slate-50/40 px-3 sm:px-4 text-xs sm:text-sm shadow-none focus:border-[#0B3F8C] focus:bg-white"
                 />
@@ -1180,6 +1337,7 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
                   <span>Send</span>
                 </Button>
               </form>
+              {attachmentPreviewUrl && <div className="mt-2 text-xs text-slate-500 flex items-center gap-2"><img src={attachmentPreviewUrl} alt="Uploading attachment" className="h-10 w-10 rounded object-cover" />Uploading image…</div>}
             </div>
           </>
         ) : (
@@ -1214,7 +1372,7 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
 
       {/* ── Modal: New Direct 1-on-1 Chat Dialog ────────────────────────────── */}
       <Dialog open={showNewDirectChat} onOpenChange={setShowNewDirectChat}>
-        <DialogContent className="rounded-2xl max-w-md">
+        <DialogContent className="rounded-2xl max-w-4xl">
           <DialogHeader>
             <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#0B3F8C]">
               <ChatTeardropDots size={22} weight="fill" />
@@ -1313,7 +1471,7 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
 
       {/* ── Modal: Create New Group Dialog ─────────────────────────────────── */}
       <Dialog open={showCreateGroup} onOpenChange={setShowCreateGroup}>
-        <DialogContent className="rounded-2xl max-w-md">
+        <DialogContent className="w-full max-w-3xl rounded-3xl p-8 shadow-2xl sm:p-10">
           <DialogHeader>
             <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#0B3F8C]">
               <UsersThree size={22} weight="fill" />
@@ -1326,32 +1484,44 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-[#082B63]">Group Title</Label>
+          <div className="grid grid-cols-1 gap-8 py-4 md:grid-cols-2 md:gap-10">
+          <div className="space-y-5">
+            <div className="flex items-center gap-4">
+              <label className="flex h-24 w-24 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100">
+                {groupAvatarUrl ? <img src={groupAvatarUrl} alt="Group avatar" className="h-full w-full object-cover" /> : isUploadingGroupAvatar ? <ChatCircleDots className="animate-spin" /> : <Upload size={20} />}
+                <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={async (event) => { const input = event.currentTarget; const file = input.files?.[0]; if (!file) return; setIsUploadingGroupAvatar(true); try { const uploaded = await messageService.uploadGroupAvatar(file); setGroupAvatarUrl(uploaded.url); } catch { sileo.error({ title: "Avatar upload failed", description: "Please try another image." }); } finally { setIsUploadingGroupAvatar(false); input.value = ""; } }} />
+              </label>
+              <div><p className="text-sm font-semibold text-[#082B63]">Group avatar</p><p className="text-xs text-slate-500">Upload PNG, JPG, or WEBP</p><div className="mt-3 flex gap-4">{["#0B3F8C", "#F58220", "#38BDF8", "#172554"].map((color) => <button key={color} type="button" aria-label="Use color preset" onClick={() => setGroupAvatarUrl(`https://placehold.co/160x160/${color.slice(1)}/ffffff?text=%F0%9F%91%A5`)} className="h-6 w-6 rounded-full ring-2 ring-white shadow-sm" style={{ backgroundColor: color }} />)}</div></div>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-sm font-semibold text-[#082B63]">Group Title</Label>
               <Input
                 value={groupTitle}
                 onChange={(e) => setGroupTitle(e.target.value)}
                 placeholder="e.g. Spring Boot & Next.js Study Group"
-                className="h-10 rounded-xl text-xs"
+                className="h-12 rounded-xl border-neutral-200 px-4 py-3 text-sm"
               />
             </div>
+            <div className="space-y-2"><Label className="text-sm font-semibold text-[#082B63]">Topic or category</Label><Input value={groupTopic} onChange={(e) => setGroupTopic(e.target.value)} placeholder="Landing Page Review" className="h-12 rounded-xl border-neutral-200 px-4 py-3 text-sm" /></div>
+            <div className="space-y-2"><Label className="text-sm font-semibold text-[#082B63]">Description</Label><textarea value={groupDescription} onChange={(e) => setGroupDescription(e.target.value)} placeholder="Short summary for the group..." className="min-h-24 w-full rounded-xl border border-neutral-200 px-4 py-3 text-sm" /></div>
+          </div>
 
-            <div className="space-y-2">
+            <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <Label className="text-xs font-semibold text-[#082B63]">Add Members</Label>
-                <span className="text-[11px] text-slate-400">
-                  {selectedMemberIds.length} selected
+                <Label className="text-sm font-semibold text-[#082B63]">Add Members</Label>
+                <span className="text-xs text-slate-400">
+                  {selectedMemberIds.length + 1} selected
                 </span>
               </div>
               <Input
                 value={groupUserSearchQuery}
                 onChange={(e) => setGroupUserSearchQuery(e.target.value)}
                 placeholder="Search community users..."
-                className="h-9 rounded-xl text-xs"
+                className="h-12 rounded-xl border-neutral-200 px-4 py-3 text-sm"
               />
 
-              <div className="max-h-48 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200 p-1">
+              <div className="max-h-56 space-y-3 overflow-y-auto rounded-xl border border-slate-200 p-3">
+                <div className="flex items-center gap-2 rounded-xl bg-blue-50 p-2.5 text-sm font-semibold text-blue-700"><UserAvatar name={currentUser.fullName} imageUrl={currentUser.profileImageUrl} size="sm" className="h-6 w-6" />{currentUser.fullName} (You)</div>
                 {filteredGroupUsers.map((u, i) => {
                   const uid = String(u.userId || u.id || `user-${i}`);
                   const isChecked = selectedMemberIds.includes(uid);
@@ -1365,11 +1535,11 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
                         );
                       }}
                       className={cn(
-                        "flex items-center justify-between p-2 rounded-lg text-xs cursor-pointer transition-colors",
+                        "flex cursor-pointer items-center justify-between rounded-xl p-2.5 text-sm transition-colors",
                         isChecked ? "bg-blue-50 text-[#0B3F8C] font-semibold" : "hover:bg-slate-50"
                       )}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex min-w-0 items-center gap-3">
                         <UserAvatar
                           name={displayName}
                           imageUrl={u.avatarUrl || u.profileImageUrl}
@@ -1388,18 +1558,18 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter className="mt-8 gap-3 border-t border-neutral-100 pt-4 sm:gap-3">
             <Button
               variant="outline"
               onClick={() => setShowCreateGroup(false)}
-              className="rounded-xl text-xs"
+              className="rounded-xl px-6 py-2.5 text-sm"
             >
               Cancel
             </Button>
             <Button
               onClick={handleCreateGroupSubmit}
               disabled={isCreatingGroup || !groupTitle.trim() || selectedMemberIds.length === 0}
-              className="rounded-xl bg-[#0B3F8C] text-white hover:bg-[#082B63] text-xs font-semibold"
+              className="rounded-xl bg-[#0B3F8C] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#082B63]"
             >
               {isCreatingGroup ? "Creating..." : "Create Group"}
             </Button>
