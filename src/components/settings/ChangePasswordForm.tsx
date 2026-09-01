@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import authService from "@/services/auth.service";
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
@@ -116,10 +117,13 @@ export function ChangePasswordForm() {
     hasMixedCase,
   };
 
-  async function onSubmit() {
+  async function onSubmit(values: ChangePasswordValues) {
     try {
-      // Simulated backend API call
-      await new Promise((resolve) => setTimeout(resolve, 900));
+      await authService.changePassword({
+        currentPassword: values.currentPassword,
+        newPassword: values.newPassword,
+        confirmPassword: values.confirmPassword,
+      });
 
       sileo.success({
         title: "Password changed successfully",
@@ -127,10 +131,14 @@ export function ChangePasswordForm() {
       });
 
       reset();
-    } catch {
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Failed to update password. Please check your current password.";
       sileo.error({
         title: "Failed to update password",
-        description: "An unexpected error occurred. Please verify your current password and try again.",
+        description: msg,
       });
     }
   }

@@ -20,7 +20,17 @@ function getCookie(name: string): string | null {
  * Resolve authenticated token
  */
 async function resolveAuthToken(): Promise<string | null> {
-  if (typeof window === "undefined") return null;
+  if (typeof window === "undefined") {
+    try {
+      const { cookies } = await import("next/headers");
+      const cookieStore = await cookies();
+      const cookieToken = cookieStore.get("cortex_access_token")?.value;
+      if (cookieToken) return decodeURIComponent(cookieToken);
+    } catch {
+      // Ignore outside request context
+    }
+    return null;
+  }
 
   // 1. Primary: Cookie token
   const cookieToken = getCookie("cortex_access_token");
@@ -98,7 +108,10 @@ export async function fetchApi<T = unknown>(
   };
 
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
-  if (!isFormData && !reqHeaders["Content-Type"]) {
+  if (isFormData) {
+    delete reqHeaders["Content-Type"];
+    delete reqHeaders["content-type"];
+  } else if (!reqHeaders["Content-Type"]) {
     reqHeaders["Content-Type"] = "application/json";
   }
 

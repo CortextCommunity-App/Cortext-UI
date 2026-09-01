@@ -142,13 +142,23 @@ export function LeaderboardPage({ currentUser }: LeaderboardPageProps) {
           timeframe,
           role: roleFilter === "all" ? undefined : roleFilter,
         });
-        const items = Array.isArray(payload)
-          ? payload
-          : Array.isArray(payload?.content)
-          ? payload.content
-          : [];
+        const anyPayload = payload as Record<string, unknown>;
+        let items: import("@/services/profile.service").RawLeaderboardItem[] = [];
+
+        if (Array.isArray(payload)) {
+          items = payload;
+        } else if (anyPayload && Array.isArray(anyPayload.content)) {
+          items = anyPayload.content as import("@/services/profile.service").RawLeaderboardItem[];
+        } else if (anyPayload && anyPayload.payload && Array.isArray((anyPayload.payload as Record<string, unknown>).content)) {
+          items = (anyPayload.payload as { content: import("@/services/profile.service").RawLeaderboardItem[] }).content;
+        } else if (anyPayload && Array.isArray(anyPayload.payload)) {
+          items = anyPayload.payload as import("@/services/profile.service").RawLeaderboardItem[];
+        } else if (anyPayload && Array.isArray(anyPayload.data)) {
+          items = anyPayload.data as import("@/services/profile.service").RawLeaderboardItem[];
+        }
+
         if (items.length > 0 && isCurrent) {
-          const normalized = (items as import("@/services/profile.service").RawLeaderboardItem[]).map((item, idx) => normalizeLeaderboardItem(item, idx));
+          const normalized = items.map((item, idx) => normalizeLeaderboardItem(item, idx));
           setLiveEntries(normalized);
         }
       } catch (err) {

@@ -80,6 +80,8 @@ export interface UserSummary {
   username: string;
   email: string;
   role: 'STUDENT' | 'INSTRUCTOR' | 'ADMIN';
+  avatar?: string;
+  profileImageUrl?: string;
 }
 
 export interface AuthResponse {

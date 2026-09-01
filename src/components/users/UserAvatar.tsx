@@ -1,11 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
 type UserAvatarProps = {
-  name: string;
+  name?: string | null;
   imageUrl?: string | null;
   size?: "sm" | "md" | "lg";
   className?: string;
@@ -18,14 +19,19 @@ const sizeClasses: Record<NonNullable<UserAvatarProps["size"]>, string> = {
   lg: "h-12 w-12",
 };
 
-function getInitials(name: string) {
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+function getInitials(name?: string | null) {
+  if (!name || typeof name !== "string") {
+    return "U";
+  }
+  const clean = name.trim();
+  if (!clean) return "U";
+
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "U";
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
 export function UserAvatar({
@@ -35,6 +41,14 @@ export function UserAvatar({
   className,
   fallbackClassName,
 }: UserAvatarProps) {
+  const [prevImageUrl, setPrevImageUrl] = useState(imageUrl);
+  const [imageError, setImageError] = useState(false);
+
+  if (prevImageUrl !== imageUrl) {
+    setPrevImageUrl(imageUrl);
+    setImageError(false);
+  }
+
   return (
     <Avatar
       size={size === "lg" ? "lg" : size === "sm" ? "sm" : "default"}
@@ -44,12 +58,14 @@ export function UserAvatar({
         className,
       )}
     >
-      {imageUrl ? (
+      {imageUrl && !imageError ? (
         <Image
           src={imageUrl}
-          alt={name}
+          alt={name || "User Avatar"}
           width={96}
           height={96}
+          unoptimized
+          onError={() => setImageError(true)}
           className="h-full w-full object-cover"
         />
       ) : (

@@ -1,31 +1,25 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sileo } from "sileo";
 import {
   ArrowLeft,
+  ChatCircleDots,
+  ChatTeardropDots,
+  ChatsCircle,
   Check,
   Checks,
-  ChatsCircle,
-  FileText,
-  ImageSquare,
   MagnifyingGlass,
-  Microphone,
-  Paperclip,
   PaperPlaneTilt,
   Plus,
-  PushPinSimple,
-  ShieldCheck,
-  User,
+  SidebarSimple,
+  Smiley,
+  Trash,
   UsersThree,
-  VideoCamera,
-  X,
 } from "@phosphor-icons/react";
-import { MoreVertical, LogOut, Trash, SmilePlus } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,1737 +31,1349 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
-import { CreateGroupDialog } from "@/components/messages/CreateGroupDialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { UserAvatar } from "@/components/users/UserAvatar";
-import type {
-  MockChatMessage,
-  MockConversation,
-  MockMessageAttachment,
-  MockMessageAttachmentKind,
-} from "@/data/mock-messages";
-import { mockUsers, getMockUserById, type MockUser } from "@/lib/mock-users";
+import {
+  messageService,
+  type Conversation,
+  type Message,
+} from "@/services/message.service";
+import { profileService, type RawLeaderboardItem } from "@/services/profile.service";
+import { useAuthStore } from "@/store/useAuthStore";
 import { cn } from "@/lib/utils";
-import { useMessageStore } from "@/store/use-message-store";
-import { useNotificationStore } from "@/store/use-notification-store";
-import { useReputationStore } from "@/store/use-reputation-store";
 
-const MAX_ATTACHMENTS = 5;
-const MAX_IMAGE_SIZE_BYTES = 2 * 1024 * 1024;
-const MAX_VIDEO_SIZE_BYTES = 5 * 1024 * 1024;
-const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024;
-const QUICK_REACTION_EMOJIS = ["👍", "❤️", "😂", "😲", "🙏"] as const;
+const QUICK_REACTION_EMOJIS = ["👍", "❤️", "😂", "🎉", "🔥", "🙏"] as const;
+
+function formatMessageTime(isoString?: string): string {
+  if (!isoString) return "";
+  try {
+    const date = new Date(isoString);
+    if (isNaN(date.getTime())) return "";
+    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  } catch {
+    return "";
+  }
+}
+
+function formatDateDivider(isoString?: string): string {
+  if (!isoString) return "";
+  try {
+    const date = new Date(isoString);
+    if (isNaN(date.getTime())) return "";
+    const now = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    if (date.toDateString() === now.toDateString()) return "Today";
+    if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+    return date.toLocaleDateString(undefined, {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      year: date.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
+    });
+  } catch {
+    return "";
+  }
+}
+
+function isSameCalendarDay(d1?: string, d2?: string): boolean {
+  if (!d1 || !d2) return false;
+  try {
+    const date1 = new Date(d1);
+    const date2 = new Date(d2);
+    return date1.toDateString() === date2.toDateString();
+  } catch {
+    return false;
+  }
+}
 
 type MessagesWorkspaceProps = {
-  currentUser: Pick<
-    MockUser,
-    "id" | "fullName" | "role" | "profileImageUrl" | "title"
-  >;
+  currentUser: {
+    id: string;
+    fullName: string;
+    role?: string;
+    profileImageUrl?: string;
+    title?: string;
+  };
 };
 
-function getAttachmentKindFromFile(file: File): MockMessageAttachmentKind {
-  if (file.type.startsWith("image/")) {
-    return "image";
-  }
-
-  if (file.type.startsWith("video/")) {
-    return "video";
-  }
-
-  return "file";
-}
-
-function getAttachmentSizeLimit(kind: MockMessageAttachmentKind) {
-  if (kind === "image") {
-    return MAX_IMAGE_SIZE_BYTES;
-  }
-
-  if (kind === "video") {
-    return MAX_VIDEO_SIZE_BYTES;
-  }
-
-  return MAX_FILE_SIZE_BYTES;
-}
-
-function formatAttachmentSize(size?: number) {
-  if (!size || Number.isNaN(size)) {
-    return "Unknown size";
-  }
-
-  if (size < 1024) {
-    return `${size} B`;
-  }
-
-  if (size < 1024 * 1024) {
-    return `${(size / 1024).toFixed(1)} KB`;
-  }
-
-  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function getAttachmentLabel(kind: MockMessageAttachmentKind) {
-  if (kind === "image") {
-    return "Image";
-  }
-
-  if (kind === "video") {
-    return "Video";
-  }
-
-  if (kind === "voice") {
-    return "Voice note";
-  }
-
-  return "File";
-}
-
-function getAttachmentIcon(kind: MockMessageAttachmentKind, className?: string) {
-  if (kind === "image") {
-    return <ImageSquare size={18} className={className} weight="duotone" />;
-  }
-
-  if (kind === "video") {
-    return <VideoCamera size={18} className={className} weight="duotone" />;
-  }
-
-  if (kind === "voice") {
-    return <Microphone size={18} className={className} weight="duotone" />;
-  }
-
-  return <FileText size={18} className={className} weight="duotone" />;
-}
-
-function getAttachmentDisplaySource(attachment: MockMessageAttachment) {
-  return attachment.dataUrl || attachment.previewUrl || null;
-}
-
-function readFileAsDataUrl(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        resolve(reader.result);
-        return;
-      }
-
-      reject(new Error("Unable to read file."));
-    };
-
-    reader.onerror = () => reject(reader.error ?? new Error("Unable to read file."));
-    reader.readAsDataURL(file);
-  });
-}
-
-async function buildDraftAttachment(file: File): Promise<MockMessageAttachment> {
-  const kind = getAttachmentKindFromFile(file);
-  const attachmentId = `attachment-${Date.now().toString(36)}-${Math.random()
-    .toString(36)
-    .slice(2, 8)}`;
-  const baseAttachment: MockMessageAttachment = {
-    id: attachmentId,
-    kind,
-    name: file.name,
-    size: file.size,
-    mimeType: file.type || undefined,
-  };
-
-  if (kind === "image") {
-    const dataUrl = await readFileAsDataUrl(file);
-
-    return {
-      ...baseAttachment,
-      dataUrl,
-      previewUrl: dataUrl,
-    };
-  }
-
-  if (kind === "video") {
-    return {
-      ...baseAttachment,
-      previewUrl: URL.createObjectURL(file),
-    };
-  }
-
-  return baseAttachment;
-}
-
-function revokeAttachmentPreview(attachment: MockMessageAttachment) {
-  if (attachment.previewUrl?.startsWith("blob:")) {
-    URL.revokeObjectURL(attachment.previewUrl);
-  }
-}
-
-function getMessageBubbleTone(isOwnMessage: boolean) {
-  return isOwnMessage
-    ? {
-        bubbleClassName: "bg-black text-white dark:bg-zinc-900 dark:text-zinc-50 shadow-xs",
-        cardClassName: "border border-white/15 bg-white/10 text-white",
-        metaClassName: "text-white/75",
-      }
-    : {
-        bubbleClassName: "bg-muted text-foreground border border-border/60 shadow-xs",
-        cardClassName: "border border-border bg-background text-foreground",
-        metaClassName: "text-muted-foreground",
-      };
-}
-
-function getConversationPartner(conversation: MockConversation, currentUserId: string) {
-  if (conversation.type !== "direct") {
-    return null;
-  }
-
-  const partnerId = conversation.participantIds.find((participantId) => participantId !== currentUserId);
-  if (!partnerId) {
-    return null;
-  }
-
-  return getMockUserById(partnerId);
-}
-
-function getConversationMembers(conversation: MockConversation) {
-  return conversation.participantIds
-    .map((participantId) => getMockUserById(participantId))
-    .filter((member): member is MockUser => Boolean(member));
-}
-
-function getConversationTitle(conversation: MockConversation, currentUserId: string) {
-  if (conversation.type === "group") {
-    return conversation.title?.trim() || "Untitled group";
-  }
-
-  return getConversationPartner(conversation, currentUserId)?.fullName || "Direct message";
-}
-
-
-
-
-
-function formatConversationTime(timestamp: number) {
-  const date = new Date(timestamp);
-  const now = new Date();
-  const isSameDay = date.toDateString() === now.toDateString();
-
-  if (isSameDay) {
-    return new Intl.DateTimeFormat("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-    }).format(date);
-  }
-
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-  }).format(date);
-}
-
-function formatMessageTime(timestamp: number) {
-  return new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(timestamp));
-}
-
-function formatMessageDateLabel(timestamp: number) {
-  return new Intl.DateTimeFormat("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  }).format(new Date(timestamp));
-}
-
-function getRoleBadge(role: MockUser["role"]) {
-  if (role === "instructor") {
-    return {
-      label: "Verified Instructor",
-      className: "border-[#D7E6FB] bg-[#EAF2FF] text-[#082B63]",
-      icon: <ShieldCheck size={13} weight="fill" className="text-[#0B3F8C]" />,
-    };
-  }
-
-  if (role === "admin") {
-    return {
-      label: "Admin",
-      className: "border-[#C7D2FE] bg-[#EEF2FF] text-[#312E81]",
-      icon: <ShieldCheck size={13} weight="fill" className="text-[#312E81]" />,
-    };
-  }
-
-  return {
-    label: "Student",
-    className: "border-[#E9EEF5] bg-[#F8FAFC] text-[#082B63]",
-    icon: <User size={13} className="text-[#1E73BE]" />,
-  };
-}
-
-function getGroupBadge() {
-  return {
-    label: "Group Chat",
-    className: "border-[#D7E6FB] bg-[#EAF2FF] text-[#082B63]",
-    icon: <UsersThree size={13} weight="fill" className="text-[#0B3F8C]" />,
-  };
-}
-
-function getMessageStatusLabel(status: MockChatMessage["status"]) {
-  if (status === "read") {
-    return {
-      label: "Read",
-      icon: <Checks size={13} weight="bold" />,
-    };
-  }
-
-  if (status === "delivered") {
-    return {
-      label: "Delivered",
-      icon: <Checks size={13} weight="bold" />,
-    };
-  }
-
-  return {
-    label: "Sent",
-    icon: <Check size={13} weight="bold" />,
-  };
-}
-
-function getPresenceLabel(role: MockUser["role"]) {
-  if (role === "admin") {
-    return "Community desk active";
-  }
-
-  if (role === "instructor") {
-    return "Replying during office hours";
-  }
-
-  return "Recently active";
-}
-
-
-function getAvailableUsers(currentUserId: string) {
-  return mockUsers.filter((user) => user.id !== currentUserId);
-}
-
-function renderUserProfileLink(
-  user: Pick<MockUser, "username" | "fullName">,
-  children: ReactNode,
-  className?: string,
-) {
-  return (
-    <Link
-      href={`/users/${user.username}`}
-      className={className}
-      onClick={(event) => event.stopPropagation()}
-    >
-      {children}
-    </Link>
-  );
-}
-
-function MessageAttachmentsBlock({
-  attachments,
-  isMine,
-}: {
-  attachments: MockMessageAttachment[];
-  isMine: boolean;
-}) {
-  const tone = getMessageBubbleTone(isMine);
-
-  return (
-    <div className="space-y-3">
-      {attachments.map((attachment) => {
-        const source = getAttachmentDisplaySource(attachment);
-
-        if (attachment.kind === "image" && source) {
-          return (
-            <div
-              key={attachment.id}
-              className={cn(
-                "overflow-hidden rounded-[20px]",
-                isMine ? "bg-white/8" : "bg-white",
-              )}
-            >
-              <Image
-                src={source}
-                alt={attachment.name}
-                width={640}
-                height={420}
-                unoptimized
-                className="max-h-[320px] w-full rounded-[20px] object-cover"
-              />
-            </div>
-          );
-        }
-
-        if (attachment.kind === "video" && source) {
-          return (
-            <div
-              key={attachment.id}
-              className={cn(
-                "overflow-hidden rounded-[20px] p-2",
-                tone.cardClassName,
-              )}
-            >
-              <video
-                src={source}
-                controls
-                preload="metadata"
-                className="max-h-[300px] w-full rounded-[16px] bg-[#082B63]"
-              />
-              <div className={cn("mt-2 flex items-center gap-2 text-xs", tone.metaClassName)}>
-                {getAttachmentIcon(attachment.kind, isMine ? "text-white" : "text-[#0B3F8C]")}
-                <span className="truncate font-medium">{attachment.name}</span>
-                <span className="shrink-0">{formatAttachmentSize(attachment.size)}</span>
-              </div>
-            </div>
-          );
-        }
-
-        return (
-          <div
-            key={attachment.id}
-            className={cn(
-              "flex items-center gap-3 rounded-[20px] px-3 py-3",
-              tone.cardClassName,
-            )}
-          >
-            <div
-              className={cn(
-                "flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl",
-                isMine ? "bg-white/10" : "bg-[#EAF2FF]",
-              )}
-            >
-              {getAttachmentIcon(attachment.kind, isMine ? "text-white" : "text-[#0B3F8C]")}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">{attachment.name}</p>
-              <p className={cn("mt-1 text-xs", tone.metaClassName)}>
-                {getAttachmentLabel(attachment.kind)} · {formatAttachmentSize(attachment.size)}
-              </p>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function DraftAttachmentsPreview({
-  attachments,
-  onRemove,
-}: {
-  attachments: MockMessageAttachment[];
-  onRemove: (attachmentId: string) => void;
-}) {
-  if (attachments.length === 0) {
-    return null;
-  }
-
-  return (
-    <div className="mb-3 rounded-[20px] border border-[#DCE7F5] bg-[#F8FBFF] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]">
-          Attachments
-        </p>
-        <span className="text-xs text-[#1F2937]/56">
-          {attachments.length} / {MAX_ATTACHMENTS}
-        </span>
-      </div>
-
-      <div className="scrollbar-hide flex gap-3 overflow-x-auto pb-1">
-        {attachments.map((attachment) => {
-          const source = getAttachmentDisplaySource(attachment);
-
-          return (
-            <div
-              key={attachment.id}
-              className="relative w-[12rem] shrink-0 rounded-[18px] border border-[#D7E6FB] bg-white p-2 shadow-sm"
-            >
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => onRemove(attachment.id)}
-                className="absolute right-2 top-2 z-10 h-7 w-7 rounded-full bg-white/92 text-[#082B63] shadow-sm hover:bg-white"
-                aria-label={`Remove ${attachment.name}`}
-              >
-                <X size={14} />
-              </Button>
-
-              {attachment.kind === "image" && source ? (
-                <div className="overflow-hidden rounded-[14px] border border-[#E7EEF8] bg-[#EEF5FF]">
-                  <Image
-                    src={source}
-                    alt={attachment.name}
-                    width={240}
-                    height={160}
-                    unoptimized
-                    className="h-28 w-full object-cover"
-                  />
-                </div>
-              ) : attachment.kind === "video" && source ? (
-                <div className="overflow-hidden rounded-[14px] border border-[#E7EEF8] bg-[#082B63] p-1.5">
-                  <video
-                    src={source}
-                    controls
-                    preload="metadata"
-                    className="h-28 w-full rounded-[10px] bg-[#082B63]"
-                  />
-                </div>
-              ) : (
-                <div className="flex h-28 items-center justify-center rounded-[14px] border border-[#E7EEF8] bg-[#F8FBFF] text-[#0B3F8C]">
-                  {getAttachmentIcon(attachment.kind, "text-[#0B3F8C]")}
-                </div>
-              )}
-
-              <div className="mt-2 px-1">
-                <p className="truncate text-sm font-semibold text-[#082B63]">
-                  {attachment.name}
-                </p>
-                <p className="mt-1 text-xs text-[#1F2937]/58">
-                  {getAttachmentLabel(attachment.kind)} · {formatAttachmentSize(attachment.size)}
-                </p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
-  const hasHydrated = useMessageStore((state) => state.hasHydrated);
-  const conversations = useMessageStore((state) => state.conversations);
-  const messagesByConversation = useMessageStore((state) => state.messagesByConversation);
-  const selectedConversationByUserId = useMessageStore(
-    (state) => state.selectedConversationByUserId,
+  const authUser = useAuthStore((state) => state.user);
+
+  // Resolved current user identifiers
+  const myId = useMemo(
+    () => String(authUser?.id || currentUser.id || "").trim(),
+    [authUser, currentUser.id]
   );
-  const selectConversation = useMessageStore((state) => state.selectConversation);
-  const sendMessage = useMessageStore((state) => state.sendMessage);
-  const createGroupConversation = useMessageStore((state) => state.createGroupConversation);
-  const leaveGroupConversation = useMessageStore((state) => state.leaveGroupConversation);
-  const deleteGroupConversation = useMessageStore((state) => state.deleteGroupConversation);
-  const deleteConversation = useMessageStore((state) => state.deleteConversation);
-  const addSystemMessage = useMessageStore((state) => state.addSystemMessage);
-  const toggleReaction = useMessageStore((state) => state.toggleReaction);
-  const initializeMessages = useMessageStore((state) => state.initializeMessages);
-  const recordGroupCreated = useReputationStore((state) => state.recordGroupCreated);
-  const recordMessageSent = useReputationStore((state) => state.recordMessageSent);
-  const addNotification = useNotificationStore((state) => state.addNotification);
-  const [query, setQuery] = useState("");
+  const myUsername = useMemo(
+    () => String(authUser?.username || "").toLowerCase().trim(),
+    [authUser]
+  );
+  const myEmail = useMemo(
+    () => String(authUser?.email || "").toLowerCase().trim(),
+    [authUser]
+  );
+  const myFullName = useMemo(
+    () =>
+      String(
+        authUser?.firstName
+          ? `${authUser.firstName} ${authUser.lastName || ""}`
+          : currentUser.fullName || ""
+      )
+        .toLowerCase()
+        .trim(),
+    [authUser, currentUser.fullName]
+  );
+
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [draftMessage, setDraftMessage] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isLoadingConversations, setIsLoadingConversations] = useState(true);
+  const [isLoadingMessages, setIsLoadingMessages] = useState(false);
+  const [isSending, setIsSending] = useState(false);
   const [showMobileChat, setShowMobileChat] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+
+  // Direct 1-on-1 Chat dialog state
+  const [showNewDirectChat, setShowNewDirectChat] = useState(false);
+  const [directSearchQuery, setDirectSearchQuery] = useState("");
+  const [directSearchResults, setDirectSearchResults] = useState<RawLeaderboardItem[]>([]);
+  const [isSearchingUsers, setIsSearchingUsers] = useState(false);
+  const [isStartingChat, setIsStartingChat] = useState(false);
+
+  // Group creation dialog state
   const [showCreateGroup, setShowCreateGroup] = useState(false);
-  const [showGroupDetails, setShowGroupDetails] = useState(false);
-  const [composerError, setComposerError] = useState<string | null>(null);
-  const [draftAttachments, setDraftAttachments] = useState<MockMessageAttachment[]>([]);
-  const messagesViewportRef = useRef<HTMLDivElement | null>(null);
-  const attachmentInputRef = useRef<HTMLInputElement | null>(null);
-  const draftAttachmentsRef = useRef<MockMessageAttachment[]>([]);
+  const [groupTitle, setGroupTitle] = useState("");
+  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
+  const [availableUsers, setAvailableUsers] = useState<RawLeaderboardItem[]>([]);
+  const [groupUserSearchQuery, setGroupUserSearchQuery] = useState("");
+  const [isCreatingGroup, setIsCreatingGroup] = useState(false);
 
-  useEffect(() => {
-    useMessageStore.persist.rehydrate();
-    useReputationStore.persist.rehydrate();
-    useNotificationStore.persist.rehydrate();
-    initializeMessages(currentUser.id);
-  }, [currentUser.id, initializeMessages]);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    draftAttachmentsRef.current = draftAttachments;
-  }, [draftAttachments]);
-
-  useEffect(() => {
-    return () => {
-      draftAttachmentsRef.current.forEach(revokeAttachmentPreview);
-    };
+  // Auto scroll to bottom
+  const scrollToBottom = useCallback((smooth = true) => {
+    messagesEndRef.current?.scrollIntoView({
+      behavior: smooth ? "smooth" : "auto",
+    });
   }, []);
 
-  const effectiveUserId = useMemo(() => {
-    if (conversations.some((c) => c.participantIds.includes(currentUser.id))) {
-      return currentUser.id;
-    }
-    return "student-1";
-  }, [conversations, currentUser.id]);
+  // Sorted messages chronologically (oldest -> newest)
+  const sortedMessages = useMemo(() => {
+    return [...messages].sort((a, b) => {
+      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return timeA - timeB;
+    });
+  }, [messages]);
 
-  const userConversations = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    const scopedConversations = conversations
-      .filter((conversation) => {
-        if (
-          !conversation.participantIds.includes(currentUser.id) &&
-          !conversation.participantIds.includes(effectiveUserId)
-        ) {
-          return false;
-        }
-        if (conversation.type === "direct") {
-          const otherParticipant = conversation.participantIds.find(
-            (id) => id !== currentUser.id && id !== effectiveUserId
-          );
-          if (!otherParticipant) {
-            return false;
-          }
-        }
-        return true;
-      })
-      .sort((left, right) => {
-        if (Boolean(left.isPinned) !== Boolean(right.isPinned)) {
-          return left.isPinned ? -1 : 1;
-        }
-
-        return right.lastMessageAtTimestamp - left.lastMessageAtTimestamp;
-      });
-
-    if (!normalizedQuery) {
-      return scopedConversations;
-    }
-
-    return scopedConversations.filter((conversation) =>
-      [conversation.searchText, (conversation.lastMessage || "No messages yet").toLowerCase()]
-        .join(" ")
-        .includes(normalizedQuery),
-    );
-  }, [conversations, currentUser.id, effectiveUserId, query]);
-
-  const selectedConversationId = hasHydrated
-    ? (selectedConversationByUserId[currentUser.id] ??
-        selectedConversationByUserId[effectiveUserId] ??
-        userConversations[0]?.id ??
-        null)
-    : userConversations[0]?.id ?? null;
-
-  const selectedConversation = useMemo(
-    () =>
-      conversations.find(
-        (conversation) =>
-          conversation.id === selectedConversationId &&
-          (conversation.participantIds.includes(currentUser.id) ||
-            conversation.participantIds.includes(effectiveUserId)),
-      ) ?? userConversations[0] ?? null,
-    [conversations, currentUser.id, effectiveUserId, selectedConversationId, userConversations],
-  );
-
-  const selectedMessages = selectedConversation
-    ? [...(messagesByConversation[selectedConversation.id] ?? [])].sort(
-        (left, right) => left.createdAtTimestamp - right.createdAtTimestamp,
-      )
-    : [];
-
-  const selectedConversationMembers = useMemo(
-    () => (selectedConversation ? getConversationMembers(selectedConversation) : []),
-    [selectedConversation],
-  );
-
-  const selectedPartner = selectedConversation
-    ? getConversationPartner(selectedConversation, currentUser.id)
-    : null;
-  const selectedPartnerRoleBadge = selectedPartner
-    ? getRoleBadge(selectedPartner.role)
-    : null;
-  const availableUsers = useMemo(() => getAvailableUsers(currentUser.id), [currentUser.id]);
-
-  const canSendMessage = draftMessage.trim().length > 0 || draftAttachments.length > 0;
-
+  // Scroll to bottom on sortedMessages update
   useEffect(() => {
-    if (!messagesViewportRef.current) {
-      return;
-    }
+    scrollToBottom(false);
+  }, [sortedMessages, scrollToBottom]);
 
-    messagesViewportRef.current.scrollTo({
-      top: messagesViewportRef.current.scrollHeight,
-      behavior: "smooth",
-    });
-  }, [selectedConversationId, selectedMessages.length]);
-
-  function handleSelectConversation(conversationId: string) {
-    clearDraftAttachments();
-    setComposerError(null);
-    selectConversation(conversationId, currentUser.id);
-    setShowMobileChat(true);
-    setShowGroupDetails(false);
-  }
-
-  function clearDraftAttachments() {
-    setDraftAttachments((currentAttachments) => {
-      currentAttachments.forEach(revokeAttachmentPreview);
-      return [];
-    });
-
-    if (attachmentInputRef.current) {
-      attachmentInputRef.current.value = "";
-    }
-  }
-
-  function handleRemoveDraftAttachment(attachmentId: string) {
-    setDraftAttachments((currentAttachments) => {
-      const nextAttachments = currentAttachments.filter(
-        (attachment) => attachment.id !== attachmentId,
-      );
-      const removedAttachment = currentAttachments.find(
-        (attachment) => attachment.id === attachmentId,
-      );
-
-      if (removedAttachment) {
-        revokeAttachmentPreview(removedAttachment);
-      }
-
-      return nextAttachments;
-    });
-  }
-
-  async function handleAttachmentSelection(event: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? []);
-
-    if (files.length === 0) {
-      return;
-    }
-
-    if (draftAttachments.length + files.length > MAX_ATTACHMENTS) {
-      sileo.error({
-        title: "Too many attachments",
-        description: "You can attach up to 5 files in this demo.",
-      });
-      event.target.value = "";
-      return;
-    }
-
-    const acceptedFiles: File[] = [];
-
-    files.forEach((file) => {
-      const kind = getAttachmentKindFromFile(file);
-      const sizeLimit = getAttachmentSizeLimit(kind);
-
-      if (file.size > sizeLimit) {
-        sileo.error({
-          title: "Attachment too large",
-          description: "Use a smaller file for this mock demo.",
-        });
-        return;
-      }
-
-      acceptedFiles.push(file);
-    });
-
-    if (acceptedFiles.length === 0) {
-      event.target.value = "";
-      return;
-    }
-
+  // 1. Fetch Messages for active conversation
+  const loadMessages = useCallback(async (conversationId: string) => {
+    setIsLoadingMessages(true);
     try {
-      const nextAttachments = await Promise.all(
-        acceptedFiles.map((file) => buildDraftAttachment(file)),
-      );
+      const msgs = await messageService.getMessages(conversationId);
+      setMessages(msgs);
+      setTimeout(() => scrollToBottom(false), 50);
 
-      setDraftAttachments((currentAttachments) => [
-        ...currentAttachments,
-        ...nextAttachments,
-      ]);
-      setComposerError(null);
+      // Sync latest message in sidebar conversation item
+      if (msgs.length > 0) {
+        const sorted = [...msgs].sort((a, b) => {
+          const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+          const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+          return timeA - timeB;
+        });
+        const lastMsg = sorted[sorted.length - 1];
+        setConversations((prev) =>
+          prev.map((c) =>
+            String(c.id) === String(conversationId)
+              ? {
+                  ...c,
+                  lastMessage: lastMsg.content || c.lastMessage,
+                  lastMessageTimestamp: lastMsg.createdAt || c.lastMessageTimestamp,
+                }
+              : c
+          )
+        );
+      }
+    } catch {
+      setMessages([]);
+    } finally {
+      setIsLoadingMessages(false);
+    }
+  }, [scrollToBottom]);
+
+  // 2. Fetch Conversations on Mount
+  const loadConversations = useCallback(async (selectId?: string) => {
+    setIsLoadingConversations(true);
+    try {
+      const convos = await messageService.getConversations();
+      setConversations(convos);
+
+      if (convos.length > 0) {
+        const targetId = selectId || convos[0].id;
+        const exists = convos.some((c) => String(c.id) === String(targetId));
+        const resolvedId = exists ? String(targetId) : String(convos[0].id);
+        setActiveConversationId(resolvedId);
+        await loadMessages(resolvedId);
+      } else {
+        setActiveConversationId(null);
+        setMessages([]);
+      }
     } catch {
       sileo.error({
-        title: "Attachments not added",
-        description: "We could not prepare one of the selected files.",
+        title: "Connection Error",
+        description: "Could not load conversations from server.",
       });
     } finally {
-      event.target.value = "";
+      setIsLoadingConversations(false);
     }
-  }
+  }, [loadMessages]);
 
-
-
-  function handleSendMessage() {
-    if (!selectedConversation) {
-      return;
-    }
-
-    const trimmed = draftMessage.trim();
-
-    if (!trimmed && draftAttachments.length === 0) {
-      setComposerError("Add a message or attachment before sending.");
-      return;
-    }
-
-    const nextMessage = sendMessage(
-      selectedConversation.id,
-      {
-        body: trimmed,
-        attachments: draftAttachments,
-      },
-      currentUser.id,
-    );
-
-    if (!nextMessage) {
-      sileo.error({
-        title: "Message not sent",
-        description: "We could not add your message to the demo conversation.",
+  // Silent Background Refetches (no spinner flickers)
+  const refreshConversationsSilently = useCallback(async () => {
+    try {
+      const convos = await messageService.getConversations();
+      setConversations((prev) => {
+        if (JSON.stringify(prev) !== JSON.stringify(convos)) {
+          return convos;
+        }
+        return prev;
       });
-      return;
+    } catch {
+      // Silent
     }
+  }, []);
 
-    const rewardSummary = recordMessageSent(
-      currentUser.id,
-      selectedConversation.id,
-      nextMessage.id,
-    );
-
-    rewardSummary.badgesEarned.forEach((badge) => {
-      sileo.success({
-        title: "Badge earned",
-        description: `You unlocked ${badge.name}.`,
+  const refreshMessagesSilently = useCallback(async (conversationId: string) => {
+    try {
+      const msgs = await messageService.getMessages(conversationId);
+      setMessages((prev) => {
+        if (
+          msgs.length !== prev.length ||
+          (msgs.length > 0 && msgs[msgs.length - 1]?.id !== prev[prev.length - 1]?.id)
+        ) {
+          setTimeout(() => scrollToBottom(true), 50);
+          return msgs;
+        }
+        return prev;
       });
-      addNotification({
-        userId: currentUser.id,
-        type: "badge",
-        title: "Badge earned",
-        description: `You unlocked ${badge.name}.`,
-        targetUrl: "/profile",
-        metadata: {
-          badgeId: badge.id,
-          conversationId: selectedConversation.id,
-        },
-      });
-    });
-
-    setDraftMessage("");
-    setComposerError(null);
-    setDraftAttachments([]);
-
-    if (attachmentInputRef.current) {
-      attachmentInputRef.current.value = "";
+    } catch {
+      // Silent
     }
-  }
+  }, [scrollToBottom]);
 
-
-  function handleCreateGroup(input: {
-    title: string;
-    description?: string;
-    topic?: string;
-    avatarUrl?: string;
-    memberIds: string[];
-  }) {
-    const nextConversation = createGroupConversation({
-      ...input,
-      createdBy: currentUser.id,
-    });
-
-    if (!nextConversation) {
-      return false;
+  // Initial Data Load
+  useEffect(() => {
+    let isMounted = true;
+    async function init() {
+      if (isMounted) {
+        await loadConversations();
+      }
+      try {
+        const res = await profileService.getLeaderboard({ size: 50 });
+        if (isMounted) {
+          const list = Array.isArray(res) ? res : res?.content || [];
+          setAvailableUsers(list);
+          setDirectSearchResults(list);
+        }
+      } catch {
+        if (isMounted) {
+          setAvailableUsers([]);
+          setDirectSearchResults([]);
+        }
+      }
     }
+    init();
+    return () => {
+      isMounted = false;
+    };
+  }, [loadConversations]);
 
-    selectConversation(nextConversation.id, currentUser.id);
+  // Auto-Polling Interval (3 seconds)
+  useEffect(() => {
+    const interval = setInterval(() => {
+      refreshConversationsSilently();
+      if (activeConversationId) {
+        refreshMessagesSilently(activeConversationId);
+      }
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [activeConversationId, refreshConversationsSilently, refreshMessagesSilently]);
+
+  // Automatically mark conversation as read on the backend when active or receiving messages
+  useEffect(() => {
+    if (activeConversationId) {
+      messageService.markConversationAsRead(activeConversationId);
+    }
+  }, [activeConversationId, messages.length]);
+
+  // Window Focus / Tab Switch Auto-Refetch
+  useEffect(() => {
+    const handleFocus = () => {
+      refreshConversationsSilently();
+      if (activeConversationId) {
+        refreshMessagesSilently(activeConversationId);
+      }
+    };
+
+    window.addEventListener("focus", handleFocus);
+    const handleVisibility = () => {
+      if (!document.hidden) handleFocus();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [activeConversationId, refreshConversationsSilently, refreshMessagesSilently]);
+
+  // Direct User Search Effect
+  useEffect(() => {
+    let isCurrent = true;
+    const timer = setTimeout(async () => {
+      setIsSearchingUsers(true);
+      try {
+        const results = await profileService.searchProfiles(directSearchQuery);
+        if (isCurrent) {
+          setDirectSearchResults(
+            results.filter((u) => String(u.id || u.userId) !== myId)
+          );
+        }
+      } catch {
+        if (isCurrent) setDirectSearchResults([]);
+      } finally {
+        if (isCurrent) setIsSearchingUsers(false);
+      }
+    }, 300);
+
+    return () => {
+      isCurrent = false;
+      clearTimeout(timer);
+    };
+  }, [directSearchQuery, myId]);
+
+  const handleSelectConversation = (conversationId: string) => {
+    setActiveConversationId(conversationId);
     setShowMobileChat(true);
-    setShowGroupDetails(false);
-    const rewardSummary = recordGroupCreated(currentUser.id, nextConversation.id);
+    loadMessages(conversationId);
+  };
 
-    rewardSummary.badgesEarned.forEach((badge) => {
+  // 3. Start 1-on-1 Direct Conversation
+  const handleStartDirectChat = async (targetUser: RawLeaderboardItem) => {
+    const targetUserId = String(targetUser.id || targetUser.userId);
+    if (!targetUserId) return;
+
+    setIsStartingChat(true);
+    try {
+      const created = await messageService.createConversation({
+        participantIds: [targetUserId],
+        isGroup: false,
+      });
+
+      const newId = created?.id ? String(created.id) : undefined;
+
       sileo.success({
-        title: "Badge earned",
-        description: `You unlocked ${badge.name}.`,
+        title: "Chat Opened",
+        description: `Direct conversation with ${targetUser.fullName || targetUser.name || targetUser.username} is active.`,
       });
-      addNotification({
-        userId: currentUser.id,
-        type: "badge",
-        title: "Badge earned",
-        description: `You unlocked ${badge.name}.`,
-        targetUrl: "/profile",
-        metadata: {
-          badgeId: badge.id,
-          conversationId: nextConversation.id,
-          groupId: nextConversation.id,
-        },
+
+      setShowNewDirectChat(false);
+      setDirectSearchQuery("");
+
+      await loadConversations(newId);
+      if (newId) {
+        setActiveConversationId(newId);
+        setShowMobileChat(true);
+        loadMessages(newId);
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Could not initiate 1-on-1 conversation.";
+      sileo.error({
+        title: "Chat Creation Failed",
+        description: message,
       });
-    });
-    sileo.success({
-      title: "Group chat created",
-      description: `${nextConversation.title} is ready for your team.`,
-    });
+    } finally {
+      setIsStartingChat(false);
+    }
+  };
 
-    return true;
-  }
+  // 4. Send Message with Instant Optimistic Sync
+  const handleSendMessage = async () => {
+    const text = draftMessage.trim();
+    if (!text || !activeConversationId || isSending) return;
 
-  function handleLeaveGroup() {
-    if (!selectedConversation || selectedConversation.type !== "group") return;
+    setIsSending(true);
+    const optimisticId = `temp-msg-${messages.length + 1}`;
+    const optimisticMessage: Message = {
+      id: optimisticId,
+      conversationId: activeConversationId,
+      senderId: myId,
+      senderName: authUser?.firstName
+        ? `${authUser.firstName} ${authUser.lastName || ""}`.trim()
+        : currentUser.fullName,
+      senderAvatar: authUser?.avatar || authUser?.profileImageUrl || currentUser.profileImageUrl,
+      content: text,
+      createdAt: new Date().toISOString(),
+      reactions: {},
+    };
 
-    const conversationId = selectedConversation.id;
-    const conversationTitle = selectedConversation.title || "the group";
+    // Optimistically append to the end of messages
+    setMessages((prev) => [...prev, optimisticMessage]);
+    setDraftMessage("");
+    setTimeout(() => scrollToBottom(true), 30);
 
-    leaveGroupConversation(conversationId, currentUser.id);
-    addSystemMessage(conversationId, `${currentUser.fullName} left the group`);
+    // Immediate optimistic sidebar snippet update
+    setConversations((prev) =>
+      prev.map((c) =>
+        String(c.id) === String(activeConversationId)
+          ? { ...c, lastMessage: text, lastMessageTimestamp: new Date().toISOString() }
+          : c
+      )
+    );
 
-    sileo.action({
-      title: "Left Group",
-      description: `You left "${conversationTitle}".`,
-    });
-  }
+    try {
+      const realMsg = await messageService.sendMessage(activeConversationId, text);
+      
+      // Replace optimistic message with real message from server
+      setMessages((prev) =>
+        prev.map((m) => (m.id === optimisticId ? realMsg : m))
+      );
 
-  function handleDeleteGroup() {
-    if (
-      !selectedConversation ||
-      selectedConversation.type !== "group" ||
-      currentUser.id !== selectedConversation.ownerId
-    ) {
+      // Confirm conversation snippet
+      setConversations((prev) =>
+        prev.map((c) =>
+          String(c.id) === String(activeConversationId)
+            ? {
+                ...c,
+                lastMessage: realMsg.content || text,
+                lastMessageTimestamp: realMsg.createdAt || new Date().toISOString(),
+              }
+            : c
+        )
+      );
+    } catch {
+      sileo.error({
+        title: "Send Failed",
+        description: "Could not deliver message to the server.",
+      });
+      setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  // 5. React to Message
+  const handleReactToMessage = async (messageId: string, emoji: string) => {
+    // Optimistic UI update
+    setMessages((prev) =>
+      prev.map((m) => {
+        if (m.id !== messageId) return m;
+        const currentReactions = { ...(m.reactions || {}) };
+        currentReactions[emoji] = (currentReactions[emoji] || 0) + 1;
+        return { ...m, reactions: currentReactions };
+      })
+    );
+
+    try {
+      await messageService.reactToMessage(messageId, emoji);
+    } catch {
+      sileo.error({
+        title: "Reaction Error",
+        description: "Could not save reaction on server.",
+      });
+    }
+  };
+
+  // 6. Create Group Conversation
+  const handleCreateGroupSubmit = async () => {
+    if (!groupTitle.trim()) {
+      sileo.error({ title: "Validation Error", description: "Please enter a group title." });
+      return;
+    }
+    if (selectedMemberIds.length === 0) {
+      sileo.error({ title: "Validation Error", description: "Select at least one participant." });
       return;
     }
 
-    const conversationId = selectedConversation.id;
-    deleteGroupConversation(conversationId, currentUser.id);
-    setShowMobileChat(false);
-    setShowGroupDetails(false);
+    setIsCreatingGroup(true);
+    try {
+      const created = await messageService.createConversation({
+        title: groupTitle.trim(),
+        participantIds: selectedMemberIds,
+        isGroup: true,
+      });
 
-    sileo.success({
-      title: "Group Deleted",
-      description: "The group chat has been deleted.",
+      sileo.success({
+        title: "Group Created",
+        description: `Group "${groupTitle.trim()}" is ready for messaging.`,
+      });
+
+      setShowCreateGroup(false);
+      setGroupTitle("");
+      setSelectedMemberIds([]);
+      await loadConversations(created?.id ? String(created.id) : undefined);
+    } catch {
+      sileo.error({
+        title: "Create Failed",
+        description: "Could not create group on server.",
+      });
+    } finally {
+      setIsCreatingGroup(false);
+    }
+  };
+
+  // 7. Leave / Delete Conversation
+  const handleLeaveConversation = async (convoId: string) => {
+    try {
+      await messageService.leaveConversation(convoId);
+      sileo.success({
+        title: "Conversation Left",
+        description: "You have left this conversation thread.",
+      });
+      loadConversations();
+    } catch {
+      sileo.error({
+        title: "Action Failed",
+        description: "Could not leave conversation.",
+      });
+    }
+  };
+
+  // Active Conversation Metadata & Participants
+  const activeConversation = useMemo(
+    () => conversations.find((c) => String(c.id) === String(activeConversationId)),
+    [conversations, activeConversationId]
+  );
+
+  const otherParticipant = useMemo(() => {
+    if (!activeConversation || !Array.isArray(activeConversation.participants)) return null;
+    return (
+      activeConversation.participants.find(
+        (p) =>
+          String(p.id) !== myId &&
+          (p.name || "").toLowerCase() !== myUsername &&
+          (p.name || "").toLowerCase() !== myFullName
+      ) || activeConversation.participants[0] || null
+    );
+  }, [activeConversation, myId, myUsername, myFullName]);
+
+  const filteredConversations = useMemo(() => {
+    if (!searchQuery.trim()) return conversations;
+    const q = searchQuery.toLowerCase();
+    return conversations.filter(
+      (c) =>
+        (c.title && c.title.toLowerCase().includes(q)) ||
+        (Array.isArray(c.participants) &&
+          c.participants.some((p) => p.name && p.name.toLowerCase().includes(q))) ||
+        (c.lastMessage && c.lastMessage.toLowerCase().includes(q))
+    );
+  }, [conversations, searchQuery]);
+
+  const filteredGroupUsers = useMemo(() => {
+    if (!groupUserSearchQuery.trim()) return availableUsers;
+    const q = groupUserSearchQuery.toLowerCase();
+    return availableUsers.filter((u) => {
+      const name = u.fullName || u.name || u.username || "";
+      return name.toLowerCase().includes(q);
     });
-  }
+  }, [availableUsers, groupUserSearchQuery]);
 
-  function handleDeleteConversation() {
-    if (!selectedConversation) return;
+  // Timestamp of the latest incoming message from any other participant in the current chat
+  const latestIncomingMessageTimestamp = useMemo(() => {
+    for (let i = sortedMessages.length - 1; i >= 0; i--) {
+      const m = sortedMessages[i];
+      const sId = String(m.senderId || "").trim();
+      const sName = String(m.senderName || "").toLowerCase().trim();
+      const isMine =
+        (Boolean(myId) && Boolean(sId) && (sId === myId || sId === `user-${myId}`)) ||
+        (Boolean(myUsername) && (sName === myUsername || sId === myUsername)) ||
+        (Boolean(myEmail) && (sName === myEmail || sId === myEmail)) ||
+        (Boolean(myFullName) && sName === myFullName);
 
-    const conversationId = selectedConversation.id;
-    deleteConversation(conversationId);
-    setShowMobileChat(false);
-    setShowGroupDetails(false);
+      if (!isMine && m.createdAt) {
+        const time = new Date(m.createdAt).getTime();
+        if (!isNaN(time)) return time;
+      }
+    }
+    return null;
+  }, [sortedMessages, myId, myUsername, myEmail, myFullName]);
 
-    sileo.success({
-      title: "Conversation Deleted",
-      description: "The conversation has been removed.",
-    });
-  }
-
-  // ---------------------------------------------------------------------------
-  // Render
-  // ---------------------------------------------------------------------------
   return (
-    <div className="flex h-full min-h-0 w-full overflow-hidden rounded-2xl border border-border bg-background shadow-sm">
-
-      {/* ── LEFT PANE: Chat List ─────────────────────────────────────────── */}
-      <section
+    <div className="flex h-full w-full max-w-none overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+      {/* ── Left Column: Conversation Sidebar ──────────────────────────────── */}
+      <div
         className={cn(
-          "flex h-full min-h-0 w-80 shrink-0 flex-col border-r border-border bg-background",
-          showMobileChat ? "hidden lg:flex" : "flex w-full lg:w-80",
+          "flex flex-col border-r border-slate-200/80 bg-slate-50/50 transition-all duration-200 ease-in-out shrink-0",
+          isSidebarCollapsed ? "w-16 md:w-20" : "w-full md:w-80 lg:w-96",
+          showMobileChat ? "hidden md:flex" : "flex"
         )}
       >
-        {/* Header */}
-        <div className="shrink-0 px-4 pb-3 pt-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight text-[#082B63]">Messages</h1>
-              {userConversations.some((c) => (c.unreadByUserId[currentUser.id] ?? 0) > 0) && (
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
-                  {userConversations.reduce(
-                    (sum, c) => sum + (c.unreadByUserId[currentUser.id] ?? 0),
-                    0,
-                  )}
-                </span>
-              )}
-            </div>
+        {/* Sidebar Header */}
+        {isSidebarCollapsed ? (
+          <div className="flex flex-col items-center p-3 border-b border-slate-200/80 bg-white gap-2">
             <Button
-              type="button"
               variant="ghost"
-              size="icon"
-              onClick={() => setShowCreateGroup(true)}
-              className="h-8 w-8 rounded-full text-[#082B63] hover:bg-muted"
-              aria-label="New group chat"
+              size="sm"
+              onClick={() => setIsSidebarCollapsed(false)}
+              className="h-8 w-8 p-0 text-slate-500 hover:text-[#0B3F8C] hover:bg-blue-50 rounded-xl"
+              title="Expand Conversations"
             >
-              <Plus size={16} />
+              <SidebarSimple size={18} weight="bold" />
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setShowNewDirectChat(true)}
+              className="h-8 w-8 p-0 rounded-xl bg-[#0B3F8C] hover:bg-[#082B63] text-white shadow-xs"
+              title="New Direct Chat"
+            >
+              <Plus size={15} weight="bold" />
             </Button>
           </div>
+        ) : (
+          <div className="flex items-center justify-between p-3.5 border-b border-slate-200/80 bg-white gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <ChatsCircle size={24} className="text-[#0B3F8C] shrink-0" weight="duotone" />
+              <h2 className="text-base sm:text-lg font-bold text-[#082B63] truncate">Messages</h2>
+            </div>
 
-          {/* Search */}
-          <div className="relative mt-3">
-            <MagnifyingGlass
-              size={15}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              id="message-search"
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search conversations..."
-              className="h-9 rounded-full border-none bg-muted pl-9 pr-3 text-sm shadow-none focus:ring-0 focus:ring-offset-0"
-            />
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Button
+                size="sm"
+                onClick={() => setShowNewDirectChat(true)}
+                className="h-8 gap-1 rounded-xl bg-[#0B3F8C] hover:bg-[#082B63] px-2.5 text-xs font-semibold text-white shadow-xs"
+              >
+                <Plus size={13} weight="bold" />
+                <span>New Chat</span>
+              </Button>
+
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setShowCreateGroup(true)}
+                className="h-8 gap-1 rounded-xl border-slate-200 text-xs font-semibold text-[#082B63] hover:bg-blue-50 px-2"
+              >
+                <UsersThree size={14} />
+                <span className="hidden xl:inline">Group</span>
+              </Button>
+
+              {/* Sidebar Collapse Toggle */}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setIsSidebarCollapsed(true)}
+                className="hidden md:flex h-8 w-8 p-0 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl"
+                title="Collapse Sidebar"
+              >
+                <SidebarSimple size={18} />
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
 
-        <Separator />
+        {/* Search Conversations Input (Only when expanded) */}
+        {!isSidebarCollapsed && (
+          <div className="p-3 border-b border-slate-200/60 bg-white/80">
+            <div className="relative">
+              <MagnifyingGlass
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search conversations..."
+                className="h-9 pl-9 rounded-xl border-slate-200 text-xs shadow-none focus:border-[#0B3F8C]"
+              />
+            </div>
+          </div>
+        )}
 
-        {/* Conversation list */}
-        <div className="scrollbar-hide min-h-0 flex-1 overflow-y-auto px-2 py-2">
-          {userConversations.length > 0 ? (
-            <div className="space-y-0.5">
-              {userConversations.map((conversation) => {
-                const partner = getConversationPartner(conversation, currentUser.id);
-                const unreadCount = conversation.unreadByUserId[currentUser.id] ?? 0;
-                const active = conversation.id === selectedConversationId;
-                const isGroup = conversation.type === "group";
-                const conversationTitle = getConversationTitle(conversation, currentUser.id);
+        {/* Conversations List */}
+        <div className={cn(
+          "flex-1 overflow-y-auto divide-y divide-slate-100 space-y-1",
+          isSidebarCollapsed ? "p-1.5" : "p-2"
+        )}>
+          {isLoadingConversations ? (
+            <div className="p-8 text-center space-y-2">
+              <ChatCircleDots size={24} className="mx-auto text-blue-600 animate-spin" />
+              {!isSidebarCollapsed && (
+                <p className="text-xs text-slate-500 font-medium">Loading conversations...</p>
+              )}
+            </div>
+          ) : filteredConversations.length > 0 ? (
+            filteredConversations.map((convo) => {
+              const isSelected = String(convo.id) === String(activeConversationId);
+              const participants = Array.isArray(convo.participants) ? convo.participants : [];
+              
+              const convoOther =
+                participants.find(
+                  (p) =>
+                    String(p.id) !== myId &&
+                    (p.name || "").toLowerCase() !== myUsername &&
+                    (p.name || "").toLowerCase() !== myFullName
+                ) || participants[0];
 
+              const displayTitle =
+                convo.title ||
+                convoOther?.name ||
+                participants.map((p) => p.name).filter(Boolean).join(", ") ||
+                "Direct Conversation";
+
+              const latestFromActive =
+                isSelected && sortedMessages.length > 0
+                  ? sortedMessages[sortedMessages.length - 1].content
+                  : undefined;
+              const subtitle = convo.lastMessage || latestFromActive || "No messages yet";
+
+              if (isSidebarCollapsed) {
                 return (
                   <button
-                    key={conversation.id}
+                    key={convo.id}
                     type="button"
-                    onClick={() => handleSelectConversation(conversation.id)}
+                    onClick={() => handleSelectConversation(convo.id)}
+                    title={`${displayTitle}${convoOther?.role ? ` (${convoOther.role})` : ""}`}
                     className={cn(
-                      "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors",
-                      active
-                        ? "bg-muted"
-                        : "hover:bg-muted/50 cursor-pointer",
+                      "w-full flex items-center justify-center p-2 rounded-xl transition-all cursor-pointer relative",
+                      isSelected
+                        ? "bg-white shadow-xs ring-2 ring-[#0B3F8C]"
+                        : "hover:bg-white/80"
                     )}
-                    aria-pressed={active}
                   >
-                    {/* Avatar */}
-                    <div className="relative shrink-0">
-                      <UserAvatar
-                        name={conversationTitle}
-                        imageUrl={isGroup ? conversation.avatarUrl : partner?.profileImageUrl}
-                        size="md"
-                        className="h-10 w-10"
-                        fallbackClassName="text-xs font-bold"
-                      />
-                      {isGroup ? (
-                        <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-background bg-[#0B3F8C] text-white">
-                          <UsersThree size={9} weight="fill" />
-                        </span>
-                      ) : (
-                        <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-background bg-[#34C759]" />
-                      )}
-                      {conversation.isPinned && (
-                        <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#F58220] text-white">
-                          <PushPinSimple size={9} weight="fill" />
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Text */}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <p
-                          className={cn(
-                            "truncate text-sm",
-                            unreadCount > 0 ? "font-semibold text-[#082B63]" : "font-medium text-foreground",
-                          )}
-                        >
-                          {conversationTitle}
-                        </p>
-                        <span
-                          className={cn(
-                            "shrink-0 text-[11px]",
-                            unreadCount > 0 ? "font-medium text-primary" : "text-muted-foreground",
-                          )}
-                        >
-                          {formatConversationTime(conversation.lastMessageAtTimestamp)}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 flex items-center justify-between gap-2">
-                        <p
-                          className={cn(
-                            "truncate text-xs",
-                            unreadCount > 0
-                              ? "font-medium text-foreground"
-                              : "text-muted-foreground",
-                          )}
-                        >
-                          {conversation.lastMessage || "No messages yet"}
-                        </p>
-                        {unreadCount > 0 && (
-                          <span className="flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">
-                            {unreadCount}
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                    <UserAvatar
+                      name={displayTitle}
+                      imageUrl={convoOther?.avatarUrl}
+                      size="md"
+                      className="h-10 w-10 ring-1 ring-slate-200"
+                      fallbackClassName="text-xs font-bold text-[#082B63]"
+                    />
+                    {convo.isGroup && (
+                      <span className="absolute bottom-1.5 right-1.5 w-2.5 h-2.5 bg-blue-600 rounded-full border-2 border-white" />
+                    )}
                   </button>
                 );
-              })}
-            </div>
+              }
+
+              return (
+                <button
+                  key={convo.id}
+                  type="button"
+                  onClick={() => handleSelectConversation(convo.id)}
+                  className={cn(
+                    "w-full flex items-start gap-3 p-3 rounded-xl text-left transition-colors cursor-pointer min-w-0",
+                    isSelected
+                      ? "bg-white shadow-xs border border-blue-200/80 ring-1 ring-blue-500/10"
+                      : "hover:bg-white/80 hover:border-slate-200 border border-transparent"
+                  )}
+                >
+                  <UserAvatar
+                    name={displayTitle}
+                    imageUrl={convoOther?.avatarUrl}
+                    size="md"
+                    className="shrink-0 h-10 w-10 ring-1 ring-slate-200"
+                    fallbackClassName="text-xs font-bold text-[#082B63]"
+                  />
+                  <div className="flex-1 min-w-0 overflow-hidden">
+                    <div className="flex items-center justify-between gap-1.5 mb-0.5">
+                      <p className="text-xs sm:text-sm font-semibold text-[#082B63] truncate">
+                        {displayTitle}
+                      </p>
+                      {convo.isGroup ? (
+                        <Badge
+                          variant="secondary"
+                          className="px-1.5 py-0 text-[10px] font-medium bg-blue-50 text-blue-700 shrink-0 whitespace-nowrap"
+                        >
+                          Group
+                        </Badge>
+                      ) : convoOther?.role ? (
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "px-1.5 py-0 text-[9px] uppercase font-mono font-medium shrink-0 whitespace-nowrap",
+                            convoOther.role.toLowerCase() === "instructor"
+                              ? "bg-amber-50 text-amber-700 border-amber-200"
+                              : "bg-indigo-50 text-indigo-700 border-indigo-200"
+                          )}
+                        >
+                          {convoOther.role}
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <p className="text-xs text-slate-500 truncate whitespace-nowrap overflow-hidden text-ellipsis">
+                      {subtitle}
+                    </p>
+                  </div>
+                </button>
+              );
+            })
           ) : (
-            <div className="flex h-full min-h-[200px] flex-col items-center justify-center px-4 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
-                <ChatsCircle size={24} weight="fill" />
-              </div>
-              <p className="mt-3 text-sm font-semibold text-foreground">No conversations found</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Try searching by name, topic, or message.
+            <div className="p-8 text-center space-y-3">
+              <ChatsCircle size={32} className="text-slate-300" />
+              <p className="text-xs font-semibold text-slate-700">No conversations yet</p>
+              <p className="text-[11px] text-slate-400">
+                Click &quot;New Chat&quot; above to message a student or instructor.
               </p>
+              <Button
+                size="sm"
+                onClick={() => setShowNewDirectChat(true)}
+                className="h-8 rounded-xl bg-[#0B3F8C] text-white text-xs font-semibold"
+              >
+                <Plus size={13} className="mr-1" />
+                <span>Start Direct Chat</span>
+              </Button>
             </div>
           )}
         </div>
-      </section>
+      </div>
 
-      {/* ── MIDDLE PANE: Main Chat Area ─────────────────────────────────── */}
-      <section
+      {/* ── Right Column: Active Chat Thread ───────────────────────────────── */}
+      <div
         className={cn(
-          "relative flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background",
-          showMobileChat ? "flex" : "hidden lg:flex",
+          "flex-1 flex flex-col min-w-0 bg-white",
+          !showMobileChat && !activeConversationId ? "hidden md:flex" : "flex"
         )}
       >
-        {selectedConversation ? (
+        {activeConversation ? (
           <>
-            {/* Chat header */}
-            <div className="shrink-0 bg-background px-4 py-3">
-              <div className="flex items-center gap-3">
-                {/* Mobile back */}
-                <div className="lg:hidden">
+            {/* Thread Header with Recipient Details & Mobile Back Button */}
+            <div className="flex items-center justify-between p-3.5 sm:p-4 border-b border-slate-200/80 bg-white gap-2">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setShowMobileChat(false);
+                    setActiveConversationId(null);
+                  }}
+                  className="md:hidden h-8 px-2 text-slate-600 hover:text-[#0B3F8C] gap-1 font-medium text-xs shrink-0"
+                >
+                  <ArrowLeft size={16} weight="bold" />
+                  <span>Messages</span>
+                </Button>
+
+                {isSidebarCollapsed && (
                   <Button
-                    type="button"
                     variant="ghost"
-                    size="icon"
-                    onClick={() => setShowMobileChat(false)}
-                    className="h-8 w-8 rounded-full text-[#082B63] hover:bg-muted"
-                    aria-label="Back to conversations"
+                    size="sm"
+                    onClick={() => setIsSidebarCollapsed(false)}
+                    className="hidden md:flex h-8 w-8 p-0 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl shrink-0"
+                    title="Expand Sidebar"
                   >
-                    <ArrowLeft size={18} />
+                    <SidebarSimple size={18} />
                   </Button>
-                </div>
+                )}
 
-                {/* Avatar */}
-                <div className="relative shrink-0">
-                  {selectedConversation.type === "direct" && selectedPartner
-                    ? renderUserProfileLink(
-                        selectedPartner,
-                        <UserAvatar
-                          name={getConversationTitle(selectedConversation, currentUser.id)}
-                          imageUrl={selectedPartner.profileImageUrl}
-                          size="md"
-                          className="h-10 w-10"
-                          fallbackClassName="text-xs font-bold"
-                        />,
-                        "transition hover:opacity-90",
-                      )
-                    : (
-                      <UserAvatar
-                        name={getConversationTitle(selectedConversation, currentUser.id)}
-                        imageUrl={
-                          selectedConversation.type === "group"
-                            ? selectedConversation.avatarUrl
-                            : selectedPartner?.profileImageUrl
-                        }
-                        size="md"
-                        className="h-10 w-10"
-                        fallbackClassName="text-xs font-bold"
-                      />
-                    )}
-                  {selectedConversation.type === "group" ? (
-                    <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-background bg-[#0B3F8C] text-white">
-                      <UsersThree size={9} weight="fill" />
-                    </span>
-                  ) : (
-                    <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-background bg-[#34C759]" />
-                  )}
-                </div>
-
-                {/* Name & subtitle */}
-                <div className="min-w-0 flex-1">
+                <UserAvatar
+                  name={activeConversation.title || otherParticipant?.name || "Direct Conversation"}
+                  imageUrl={otherParticipant?.avatarUrl}
+                  size="md"
+                  className="h-9 w-9 sm:h-10 sm:w-10 ring-1 ring-slate-200 shrink-0"
+                  fallbackClassName="text-xs font-bold text-[#082B63]"
+                />
+                <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    {selectedConversation.type === "direct" && selectedPartner ? (
-                      <Link
-                        href={`/users/${selectedPartner.username}`}
-                        className="truncate text-base font-semibold text-[#082B63] hover:underline"
+                    <h3 className="text-xs sm:text-sm font-bold text-[#082B63] truncate">
+                      {activeConversation.title || otherParticipant?.name || "Direct Conversation"}
+                    </h3>
+                    {otherParticipant?.role && !activeConversation.isGroup && (
+                      <Badge
+                        variant="secondary"
+                        className={cn(
+                          "px-1.5 py-0 text-[10px] font-mono font-medium capitalize shrink-0 whitespace-nowrap",
+                          otherParticipant.role.toLowerCase() === "instructor"
+                            ? "bg-amber-50 text-amber-700 border border-amber-200"
+                            : "bg-indigo-50 text-indigo-700 border border-indigo-200"
+                        )}
                       >
-                        {getConversationTitle(selectedConversation, currentUser.id)}
-                      </Link>
-                    ) : (
-                      <h2 className="truncate text-base font-semibold text-[#082B63]">
-                        {getConversationTitle(selectedConversation, currentUser.id)}
-                      </h2>
+                        {otherParticipant.role}
+                      </Badge>
                     )}
-                    {selectedConversation.type === "group" ? (
-                      <span
-                        className={`hidden sm:inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${getGroupBadge().className}`}
-                      >
-                        {getGroupBadge().icon}
-                        {getGroupBadge().label}
-                      </span>
-                    ) : selectedPartnerRoleBadge ? (
-                      <span
-                        className={`hidden sm:inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${selectedPartnerRoleBadge.className}`}
-                      >
-                        {selectedPartnerRoleBadge.icon}
-                        {selectedPartnerRoleBadge.label}
-                      </span>
-                    ) : null}
                   </div>
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                    {selectedConversation.type === "group"
-                      ? `${selectedConversation.participantIds.length} members${
-                          selectedConversation.topic ? ` · ${selectedConversation.topic}` : ""
-                        }`
-                      : selectedPartner
-                      ? `${selectedPartner.title} · ${getPresenceLabel(selectedPartner.role)}`
-                      : ""}
+                  <p className="text-[11px] text-slate-400 font-medium truncate">
+                    {activeConversation.isGroup
+                      ? `${(activeConversation.participants || []).length} participants`
+                      : "Direct Message"}
                   </p>
                 </div>
-
-                {/* Action icons */}
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setShowGroupDetails((current) => !current)}
-                    className={cn(
-                      "h-9 w-9 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground",
-                      showGroupDetails && "bg-muted text-foreground"
-                    )}
-                    aria-label="Toggle details panel"
-                  >
-                    <UsersThree size={18} />
-                  </Button>
-
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-9 w-9 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-                        aria-label="Chat options"
-                      >
-                        <MoreVertical className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48 rounded-xl">
-                      {selectedConversation.type === "group" ? (
-                        <>
-                          <DropdownMenuItem
-                            onClick={handleLeaveGroup}
-                            className="text-destructive focus:text-destructive cursor-pointer"
-                          >
-                            <LogOut className="mr-2 h-4 w-4 text-destructive" />
-                            <span>Leave Group</span>
-                          </DropdownMenuItem>
-                          {currentUser.id === selectedConversation.ownerId && (
-                            <DropdownMenuItem
-                              onClick={handleDeleteGroup}
-                              className="text-destructive focus:text-destructive cursor-pointer"
-                            >
-                              <Trash className="mr-2 h-4 w-4 text-destructive" />
-                              <span>Delete Group</span>
-                            </DropdownMenuItem>
-                          )}
-                        </>
-                      ) : (
-                        <DropdownMenuItem
-                          onClick={handleDeleteConversation}
-                          className="text-destructive focus:text-destructive cursor-pointer"
-                        >
-                          <Trash className="mr-2 h-4 w-4 text-destructive" />
-                          <span>Delete Conversation</span>
-                        </DropdownMenuItem>
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
               </div>
+
+              {/* Chat Actions Menu */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="sm" className="h-8 px-2 text-slate-500 rounded-xl shrink-0">
+                    <Trash size={15} />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="rounded-xl">
+                  <DropdownMenuItem
+                    onClick={() => handleLeaveConversation(activeConversation.id)}
+                    className="text-rose-600 focus:bg-rose-50 text-xs font-medium cursor-pointer"
+                  >
+                    Leave Conversation
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
 
-            <Separator />
+            {/* Messages Scroll Area */}
+            <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 bg-slate-50/30">
+              {isLoadingMessages ? (
+                <div className="p-8 text-center space-y-2">
+                  <ChatCircleDots size={24} className="mx-auto text-blue-600 animate-spin" />
+                  <p className="text-xs text-slate-500">Loading messages...</p>
+                </div>
+              ) : sortedMessages.length > 0 ? (
+                sortedMessages.map((msg, index) => {
+                  const msgSenderId = String(msg.senderId || "").trim();
+                  const msgSenderName = String(msg.senderName || "").toLowerCase().trim();
 
-            {/* Message stream */}
-            <div
-              ref={messagesViewportRef}
-              className="scrollbar-hide min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5"
-            >
-              {selectedMessages.length > 0 ? (
-                <div className="mx-auto max-w-3xl space-y-4">
-                  {selectedMessages.map((message, index) => {
-                    if (message.type === "system") {
-                      return (
-                        <div key={message.id} className="flex justify-center my-4">
-                          <span className="text-xs text-muted-foreground bg-muted px-3 py-1 rounded-full">
-                            {message.content || message.body}
+                  // Robust Outgoing vs Incoming comparison
+                  const isMine =
+                    (Boolean(myId) && Boolean(msgSenderId) && (msgSenderId === myId || msgSenderId === `user-${myId}`)) ||
+                    (Boolean(myUsername) && (msgSenderName === myUsername || msgSenderId === myUsername)) ||
+                    (Boolean(myEmail) && (msgSenderName === myEmail || msgSenderId === myEmail)) ||
+                    (Boolean(myFullName) && msgSenderName === myFullName);
+
+                  // Safe Display Name for Incoming messages
+                  const participantSender = activeConversation?.participants.find(
+                    (p) => String(p.id) === msgSenderId || (p.name && p.name.toLowerCase() === msgSenderName)
+                  );
+                  const displaySenderName =
+                    msg.senderName && msg.senderName !== "Member" && msg.senderName !== "User"
+                      ? msg.senderName
+                      : participantSender?.name || otherParticipant?.name || "Participant";
+
+                  // Date Divider logic
+                  const prevMsg = index > 0 ? sortedMessages[index - 1] : null;
+                  const showDateDivider =
+                    index === 0 || !isSameCalendarDay(prevMsg?.createdAt, msg.createdAt);
+                  const dateDividerLabel = formatDateDivider(msg.createdAt);
+
+                  // Read / Seen status logic
+                  const msgTime = new Date(msg.createdAt).getTime();
+                  const hasReaction = Boolean(msg.reactions && Object.keys(msg.reactions).length > 0);
+                  const isReadBySubsequentReply =
+                    latestIncomingMessageTimestamp !== null &&
+                    !isNaN(msgTime) &&
+                    msgTime <= latestIncomingMessageTimestamp;
+
+                  const isSeen =
+                    Boolean(msg.isRead) ||
+                    msg.status === "read" ||
+                    hasReaction ||
+                    isReadBySubsequentReply;
+
+                  return (
+                    <div key={msg.id} className="space-y-3">
+                      {/* Date Divider Chip */}
+                      {showDateDivider && dateDividerLabel && (
+                        <div className="flex items-center justify-center my-3">
+                          <span className="px-3 py-1 rounded-full bg-slate-100/90 text-slate-500 text-[11px] font-medium shadow-2xs border border-slate-200/60">
+                            {dateDividerLabel}
                           </span>
                         </div>
-                      );
-                    }
+                      )}
 
-                    const isMine = message.senderId === currentUser.id;
-                    const sender = getMockUserById(message.senderId);
-                    const previousMessage = index > 0 ? selectedMessages[index - 1] : null;
-                    const showDateSeparator =
-                      !previousMessage ||
-                      formatMessageDateLabel(previousMessage.createdAtTimestamp) !==
-                        formatMessageDateLabel(message.createdAtTimestamp);
-                    const statusMeta = getMessageStatusLabel(message.status);
-                    const hasBody = message.body.trim().length > 0;
-                    const hasAttachments = Boolean(
-                      message.attachments && message.attachments.length > 0,
-                    );
-                    const bubbleTone = getMessageBubbleTone(isMine);
-
-                    return (
-                      <div key={message.id} className="space-y-4">
-                        {/* Date separator */}
-                        {showDateSeparator && (
-                          <div className="flex items-center gap-3">
-                            <Separator className="flex-1" />
-                            <span className="shrink-0 text-xs text-muted-foreground">
-                              {formatMessageDateLabel(message.createdAtTimestamp)}
-                            </span>
-                            <Separator className="flex-1" />
-                          </div>
+                      {/* Message Bubble Container */}
+                      <div
+                        className={cn(
+                          "flex items-start gap-2 sm:gap-2.5 max-w-[90%] sm:max-w-[75%]",
+                          isMine ? "ml-auto flex-row-reverse" : "mr-auto"
+                        )}
+                      >
+                        {!isMine && (
+                          <UserAvatar
+                            name={displaySenderName}
+                            imageUrl={msg.senderAvatar || participantSender?.avatarUrl || otherParticipant?.avatarUrl}
+                            size="sm"
+                            className="h-7 w-7 mt-1 ring-1 ring-slate-200 shrink-0"
+                            fallbackClassName="text-[10px] font-bold"
+                          />
                         )}
 
-                        {/* Bubble row */}
-                        <div
-                          className={cn(
-                            "flex gap-2",
-                            isMine ? "justify-end" : "justify-start",
+                        <div className="space-y-1 min-w-0">
+                          {!isMine && (
+                            <p className="text-[11px] font-semibold text-slate-600 px-1 truncate">
+                              {displaySenderName}
+                            </p>
                           )}
-                        >
-                          {/* Received: avatar left */}
-                          {!isMine && sender && (
-                            <Link
-                              href={`/users/${sender.username}`}
-                              className="mt-auto shrink-0"
-                              tabIndex={-1}
-                            >
-                              <UserAvatar
-                                name={sender.fullName}
-                                imageUrl={sender.profileImageUrl}
-                                size="sm"
-                                className="h-7 w-7"
-                                fallbackClassName="text-[10px] font-bold"
-                              />
-                            </Link>
-                          )}
-
-                          <div className="group relative flex max-w-[72%] flex-col">
-                            {/* Sender name for received group messages */}
-                            {!isMine && sender && selectedConversation.type === "group" && (
-                              <span className="mb-1 pl-1 text-[11px] font-medium text-muted-foreground">
-                                {sender.fullName}
-                              </span>
+                          <div
+                            className={cn(
+                              "relative group rounded-2xl p-3 sm:p-3.5 text-xs sm:text-sm leading-relaxed shadow-2xs",
+                              isMine
+                                ? "bg-[#0B3F8C] text-white rounded-tr-xs"
+                                : "bg-slate-100/90 text-slate-900 border border-slate-200/80 rounded-tl-xs"
                             )}
+                          >
+                            <p className="whitespace-pre-wrap break-words">{msg.content}</p>
 
-                            {/* Bubble with hover reaction trigger */}
-                            <div className="relative">
-                              {/* Bubble */}
-                              <div
-                                className={cn(
-                                  "px-4 py-3 text-sm leading-relaxed",
-                                  isMine
-                                    ? "rounded-2xl rounded-tr-sm"
-                                    : "rounded-2xl rounded-tl-sm",
-                                  bubbleTone.bubbleClassName,
-                                )}
-                              >
-                                {hasAttachments && (
-                                  <MessageAttachmentsBlock
-                                    attachments={message.attachments ?? []}
-                                    isMine={isMine}
-                                  />
-                                )}
-                                {hasBody && (
-                                  <p
-                                    className={cn(
-                                      "whitespace-pre-wrap break-words",
-                                      hasAttachments ? "mt-3" : "",
-                                    )}
-                                  >
-                                    {message.body}
-                                  </p>
-                                )}
-                              </div>
-
-                              {/* Hover Reaction Trigger */}
-                              <div
-                                className={cn(
-                                  "absolute top-1/2 -translate-y-1/2 flex items-center opacity-0 group-hover:opacity-100 transition-opacity z-10",
-                                  isMine ? "-left-8" : "-right-8",
-                                )}
-                              >
-                                <Popover>
-                                  <PopoverTrigger asChild>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-7 w-7 rounded-full bg-background/90 text-muted-foreground shadow-xs border border-border hover:bg-muted hover:text-foreground"
-                                      aria-label="Add reaction"
-                                    >
-                                      <SmilePlus className="h-3.5 w-3.5" />
-                                    </Button>
-                                  </PopoverTrigger>
-                                  <PopoverContent
-                                    side="top"
-                                    align={isMine ? "end" : "start"}
-                                    sideOffset={6}
-                                    className="flex items-center gap-1 p-1 bg-background/95 backdrop-blur-sm rounded-full border border-border shadow-lg"
-                                  >
-                                    {QUICK_REACTION_EMOJIS.map((emoji) => (
-                                      <button
-                                        key={emoji}
-                                        type="button"
-                                        onClick={() =>
-                                          toggleReaction(
-                                            selectedConversation.id,
-                                            message.id,
-                                            emoji,
-                                            currentUser.id,
-                                          )
-                                        }
-                                        className="flex h-7 w-7 items-center justify-center rounded-full text-base transition-transform hover:scale-125 hover:bg-muted cursor-pointer"
-                                      >
-                                        {emoji}
-                                      </button>
-                                    ))}
-                                  </PopoverContent>
-                                </Popover>
-                              </div>
-                            </div>
-
-                            {/* Reaction Badges */}
-                            {message.reactions && message.reactions.length > 0 && (
-                              <div
-                                className={cn(
-                                  "mt-1.5 flex flex-wrap gap-1",
-                                  isMine ? "justify-end" : "justify-start pl-1",
-                                )}
-                              >
-                                {message.reactions.map((reaction) => {
-                                  const hasReacted = reaction.userIds.includes(currentUser.id);
-                                  return (
-                                    <button
-                                      key={reaction.emoji}
-                                      type="button"
-                                      onClick={() =>
-                                        toggleReaction(
-                                          selectedConversation.id,
-                                          message.id,
-                                          reaction.emoji,
-                                          currentUser.id,
-                                        )
-                                      }
-                                      className={cn(
-                                        "inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border shadow-sm transition-all cursor-pointer mr-1 hover:bg-muted",
-                                        hasReacted
-                                          ? "bg-primary/10 border-primary text-primary font-medium"
-                                          : "bg-background text-muted-foreground border-border",
-                                      )}
-                                    >
-                                      <span>{reaction.emoji}</span>
-                                      <span>{reaction.count}</span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            )}
-
-                            {/* Timestamp & status */}
+                            {/* Timestamp & Telegram-style delivery/read receipt indicator */}
                             <div
                               className={cn(
-                                "mt-1 flex items-center gap-1 text-[10px] text-muted-foreground",
-                                isMine ? "justify-end" : "justify-start pl-1",
+                                "mt-1 flex items-center gap-1",
+                                isMine ? "justify-end text-blue-200/90" : "justify-end text-slate-400"
                               )}
                             >
-                              <span>{formatMessageTime(message.createdAtTimestamp)}</span>
+                              <span className="text-[10px] font-mono leading-none">
+                                {formatMessageTime(msg.createdAt)}
+                              </span>
                               {isMine && (
-                                <span className="inline-flex items-center gap-0.5">
-                                  {statusMeta.icon}
+                                <span
+                                  className="inline-flex items-center ml-0.5"
+                                  title={
+                                    msg.id.startsWith("temp-")
+                                      ? "Sending..."
+                                      : isSeen
+                                        ? "Seen / Read"
+                                        : "Sent"
+                                  }
+                                >
+                                  {msg.id.startsWith("temp-") ? (
+                                    <Check size={13} weight="bold" className="text-blue-200/50 animate-pulse" />
+                                  ) : isSeen ? (
+                                    <Checks size={14} weight="bold" className="text-sky-300 drop-shadow-2xs" />
+                                  ) : (
+                                    <Check size={13} weight="bold" className="text-blue-200/70" />
+                                  )}
                                 </span>
                               )}
                             </div>
+
+                            {/* Quick Emoji Reaction Popover */}
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <button
+                                  type="button"
+                                  className={cn(
+                                    "absolute -bottom-2.5 opacity-0 group-hover:opacity-100 transition-opacity rounded-full bg-white shadow-xs border border-slate-200 p-1 text-slate-500 hover:text-blue-600 cursor-pointer",
+                                    isMine ? "left-2" : "right-2"
+                                  )}
+                                >
+                                  <Smiley size={12} weight="bold" />
+                                </button>
+                              </PopoverTrigger>
+                              <PopoverContent
+                                side="top"
+                                align="center"
+                                className="p-1 rounded-xl shadow-lg border border-slate-200 bg-white flex gap-1 w-auto"
+                              >
+                                {QUICK_REACTION_EMOJIS.map((emoji) => (
+                                  <button
+                                    key={emoji}
+                                    type="button"
+                                    onClick={() => handleReactToMessage(msg.id, emoji)}
+                                    className="h-7 w-7 flex items-center justify-center rounded-lg hover:bg-slate-100 text-sm transition-colors cursor-pointer"
+                                  >
+                                    {emoji}
+                                  </button>
+                                ))}
+                              </PopoverContent>
+                            </Popover>
                           </div>
+
+                          {/* Reactions Badges */}
+                          {msg.reactions && Object.keys(msg.reactions).length > 0 && (
+                            <div
+                              className={cn(
+                                "flex flex-wrap gap-1 pt-0.5",
+                                isMine ? "justify-end" : "justify-start"
+                              )}
+                            >
+                              {Object.entries(msg.reactions).map(([emoji, count]) => (
+                                <span
+                                  key={emoji}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-slate-200 bg-white text-[11px] font-mono shadow-2xs"
+                                >
+                                  <span>{emoji}</span>
+                                  <span className="font-semibold text-slate-700">{count}</span>
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
+                    </div>
+                  );
+                })
               ) : (
-                <div className="flex h-full min-h-[280px] flex-col items-center justify-center px-6 text-center">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
-                    <ChatsCircle size={24} weight="fill" />
-                  </div>
-                  <h2 className="mt-4 text-base font-semibold text-foreground">No messages yet</h2>
-                  <p className="mt-1 max-w-xs text-sm text-muted-foreground">
-                    Start the conversation with a helpful question.
-                  </p>
+                <div className="h-full flex flex-col items-center justify-center text-center p-8 space-y-2">
+                  <ChatsCircle size={36} className="text-slate-300" />
+                  <p className="text-sm font-semibold text-slate-700">No messages in this chat yet</p>
+                  <p className="text-xs text-slate-400">Say hello and start the discussion.</p>
                 </div>
               )}
+              <div ref={messagesEndRef} />
             </div>
 
-            <Separator />
-
-            {/* ── Composer ────────────────────────────────────────────── */}
-            <div className="shrink-0 bg-background px-3 py-3">
-              <label htmlFor="message-composer" className="sr-only">
-                Write a message
-              </label>
-              <input
-                ref={attachmentInputRef}
-                type="file"
-                multiple
-                accept="image/*,video/*,.pdf,.doc,.docx,.txt,.zip"
-                onChange={handleAttachmentSelection}
-                className="sr-only"
-                aria-label="Choose message attachments"
-              />
-
-              <DraftAttachmentsPreview
-                attachments={draftAttachments}
-                onRemove={handleRemoveDraftAttachment}
-              />
-
-              <div className="flex items-center gap-2">
-                {/* Ghost icon buttons */}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => attachmentInputRef.current?.click()}
-                  className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:bg-muted hover:text-[#0B3F8C]"
-                  aria-label="Add attachment"
-                >
-                  <Paperclip size={18} />
-                </Button>
-
-                {/* Input */}
+            {/* Input Composer */}
+            <div className="p-3 sm:p-3.5 border-t border-slate-200/80 bg-white">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleSendMessage();
+                }}
+                className="flex items-center gap-2"
+              >
                 <Input
-                  id="message-composer"
                   value={draftMessage}
-                  onChange={(event) => {
-                    setDraftMessage(event.target.value);
-                    if (composerError) setComposerError(null);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && !event.shiftKey) {
-                      event.preventDefault();
-                      handleSendMessage();
-                    }
-                  }}
-                  placeholder="Type Something..."
-                  className="h-10 flex-1 rounded-full border-none bg-muted/50 px-4 text-sm shadow-none placeholder:text-muted-foreground focus:ring-0 focus:ring-offset-0"
+                  onChange={(e) => setDraftMessage(e.target.value)}
+                  placeholder="Type a message..."
+                  className="h-10 sm:h-11 rounded-xl border-slate-200 bg-slate-50/40 px-3 sm:px-4 text-xs sm:text-sm shadow-none focus:border-[#0B3F8C] focus:bg-white"
                 />
-
-                {/* Send */}
                 <Button
-                  type="button"
-                  onClick={handleSendMessage}
-                  disabled={!canSendMessage}
-                  className="h-9 w-9 shrink-0 rounded-full bg-primary text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-                  aria-label="Send message"
+                  type="submit"
+                  disabled={!draftMessage.trim() || isSending}
+                  className="h-10 sm:h-11 px-3 sm:px-4 rounded-xl bg-[#0B3F8C] text-white hover:bg-[#082B63] shrink-0 font-semibold shadow-xs disabled:opacity-50"
                 >
-                  <PaperPlaneTilt size={16} />
+                  <PaperPlaneTilt size={16} weight="fill" className="mr-1" />
+                  <span>Send</span>
                 </Button>
-              </div>
-
-              {composerError && (
-                <p className="mt-1.5 px-2 text-xs font-medium text-[#F58220]">
-                  {composerError}
-                </p>
-              )}
+              </form>
             </div>
           </>
         ) : (
-          /* Empty state — no conversation selected */
-          <div className="flex h-full min-h-0 flex-col items-center justify-center px-6 text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-muted text-muted-foreground">
-              <ChatsCircle size={28} weight="fill" />
+          <div className="flex-1 flex flex-col items-center justify-center text-center p-8 space-y-4">
+            <ChatsCircle size={48} className="text-slate-300" weight="duotone" />
+            <div className="space-y-1">
+              <h3 className="text-base font-bold text-[#082B63]">No Conversation Selected</h3>
+              <p className="text-xs text-slate-400 max-w-sm">
+                Start a direct conversation with a peer or instructor, or create a group chat.
+              </p>
             </div>
-            <h2 className="mt-5 text-xl font-semibold text-foreground">Select a conversation</h2>
-            <p className="mt-2 max-w-xs text-sm text-muted-foreground">
-              Choose a direct thread or create a group chat to continue learning together.
-            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                onClick={() => setShowNewDirectChat(true)}
+                className="rounded-xl bg-[#0B3F8C] text-white hover:bg-[#082B63] text-xs font-semibold"
+              >
+                <Plus size={14} className="mr-1.5" />
+                <span>Start Direct Chat</span>
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => setShowCreateGroup(true)}
+                className="rounded-xl border-slate-200 text-xs font-semibold text-[#082B63]"
+              >
+                <UsersThree size={14} className="mr-1.5" />
+                <span>New Group</span>
+              </Button>
+            </div>
           </div>
         )}
-      </section>
+      </div>
 
-      {/* ── RIGHT PANE: Chat Info Panel (Task 5) ────────────────────────── */}
-      {selectedConversation && (
-        <aside
-          className={cn(
-            "hidden h-full min-h-0 w-72 shrink-0 flex-col border-l border-border bg-background xl:flex",
-            showGroupDetails && "flex",
-          )}
-        >
-          {/* Info Header */}
-          <div className="flex items-center justify-between px-4 py-3">
-            <h3 className="text-sm font-semibold text-foreground">
-              {selectedConversation.type === "group" ? "Group Info" : "User Profile"}
-            </h3>
-            {selectedConversation.type === "group" && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => setShowGroupDetails(false)}
-                className="h-7 w-7 rounded-full text-muted-foreground xl:hidden"
-              >
-                <X size={14} />
-              </Button>
-            )}
-          </div>
+      {/* ── Modal: New Direct 1-on-1 Chat Dialog ────────────────────────────── */}
+      <Dialog open={showNewDirectChat} onOpenChange={setShowNewDirectChat}>
+        <DialogContent className="rounded-2xl max-w-md">
+          <DialogHeader>
+            <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#0B3F8C]">
+              <ChatTeardropDots size={22} weight="fill" />
+            </div>
+            <DialogTitle className="text-lg font-bold text-[#082B63]">
+              New Direct Message
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Search by name, username, or email to start a private 1-on-1 discussion.
+            </DialogDescription>
+          </DialogHeader>
 
-          <Separator />
-
-          <div className="scrollbar-hide min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-5">
-            {/* Centered Avatar & Name */}
-            <div className="flex flex-col items-center text-center">
-              <UserAvatar
-                name={getConversationTitle(selectedConversation, currentUser.id)}
-                imageUrl={
-                  selectedConversation.type === "group"
-                    ? selectedConversation.avatarUrl
-                    : selectedPartner?.profileImageUrl
-                }
-                size="lg"
-                className="h-16 w-16 ring-4 ring-muted"
-                fallbackClassName="text-base font-bold"
+          <div className="space-y-3 py-2">
+            <div className="relative">
+              <MagnifyingGlass
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
               />
-              <h4 className="mt-3 text-base font-semibold text-foreground">
-                {getConversationTitle(selectedConversation, currentUser.id)}
-              </h4>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {selectedConversation.type === "group"
-                  ? `${selectedConversation.participantIds.length} members`
-                  : selectedPartner?.title ?? "Community Member"}
-              </p>
-              {selectedConversation.topic && (
-                <Badge variant="secondary" className="mt-2 text-[10px] font-normal">
-                  {selectedConversation.topic}
-                </Badge>
-              )}
+              <Input
+                value={directSearchQuery}
+                onChange={(e) => setDirectSearchQuery(e.target.value)}
+                placeholder="Search students, instructors..."
+                className="h-10 pl-9 rounded-xl text-xs"
+              />
             </div>
 
-            <Separator />
-
-            {/* Shared Media */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Shared Media
-                </p>
-                <span className="text-[11px] text-muted-foreground">
-                  {selectedMessages.flatMap((m) => m.attachments ?? []).filter((a) => a.kind === "image").length}
-                </span>
-              </div>
-              {selectedMessages.flatMap((m) => m.attachments ?? []).filter((a) => a.kind === "image").length > 0 ? (
-                <div className="grid grid-cols-3 gap-1.5">
-                  {selectedMessages
-                    .flatMap((m) => m.attachments ?? [])
-                    .filter((a) => a.kind === "image")
-                    .slice(0, 6)
-                    .map((att) => {
-                      const src = getAttachmentDisplaySource(att);
-                      return src ? (
-                        <div
-                          key={att.id}
-                          className="aspect-square overflow-hidden rounded-lg border border-border bg-muted"
-                        >
-                          <Image
-                            src={src}
-                            alt={att.name}
-                            width={80}
-                            height={80}
-                            unoptimized
-                            className="h-full w-full object-cover"
-                          />
-                        </div>
-                      ) : null;
-                    })}
+            <div className="max-h-60 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200 p-1">
+              {isSearchingUsers ? (
+                <div className="p-4 text-center text-xs text-slate-400">
+                  Searching platform users...
                 </div>
-              ) : (
-                <div className="flex h-16 items-center justify-center rounded-xl border border-dashed border-border text-xs text-muted-foreground">
-                  No shared photos
-                </div>
-              )}
-            </div>
+              ) : directSearchResults.length > 0 ? (
+                directSearchResults.map((u, i) => {
+                  const uid = String(u.id || u.userId || `user-${i}`);
+                  const displayName = u.fullName || u.name || u.username || "Member";
+                  const roleLabel = (u.role || "student").toUpperCase();
 
-            <Separator />
-
-            {/* Shared Files */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Shared Files
-                </p>
-                <span className="text-[11px] text-muted-foreground">
-                  {selectedMessages.flatMap((m) => m.attachments ?? []).filter((a) => a.kind === "file").length}
-                </span>
-              </div>
-              {selectedMessages.flatMap((m) => m.attachments ?? []).filter((a) => a.kind === "file").length > 0 ? (
-                <div className="space-y-1.5">
-                  {selectedMessages
-                    .flatMap((m) => m.attachments ?? [])
-                    .filter((a) => a.kind === "file")
-                    .slice(0, 4)
-                    .map((file) => (
-                      <div
-                        key={file.id}
-                        className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 p-2 text-xs"
-                      >
-                        <FileText size={16} className="shrink-0 text-primary" weight="duotone" />
-                        <span className="min-w-0 flex-1 truncate font-medium">{file.name}</span>
-                        <span className="shrink-0 text-muted-foreground">{formatAttachmentSize(file.size)}</span>
-                      </div>
-                    ))}
-                </div>
-              ) : (
-                <div className="flex h-16 items-center justify-center rounded-xl border border-dashed border-border text-xs text-muted-foreground">
-                  No files shared
-                </div>
-              )}
-            </div>
-
-            {/* Group Members (if group chat) */}
-            {selectedConversation.type === "group" && (
-              <>
-                <Separator />
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Group Members
-                    </p>
-                    <span className="text-[11px] text-muted-foreground">
-                      {selectedConversationMembers.length}
-                    </span>
-                  </div>
-                  <div className="space-y-1.5">
-                    {selectedConversationMembers.map((member) => (
-                      <div
-                        key={member.id}
-                        className="flex items-center gap-2.5 rounded-lg p-1.5 hover:bg-muted/50"
-                      >
+                  return (
+                    <button
+                      key={uid}
+                      type="button"
+                      disabled={isStartingChat}
+                      onClick={() => handleStartDirectChat(u)}
+                      className="w-full flex items-center justify-between p-2.5 rounded-lg text-left hover:bg-blue-50/70 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <UserAvatar
-                          name={member.fullName}
-                          imageUrl={member.profileImageUrl}
-                          size="sm"
-                          className="h-7 w-7 shrink-0"
-                          fallbackClassName="text-[10px] font-bold"
+                          name={displayName}
+                          imageUrl={u.avatarUrl || u.profileImageUrl}
+                          size="md"
+                          className="h-9 w-9 ring-1 ring-slate-200 shrink-0"
+                          fallbackClassName="text-xs font-bold"
                         />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-medium text-foreground">
-                            {member.fullName}
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-[#082B63] truncate">
+                            {displayName}
                           </p>
-                          <p className="truncate text-[10px] text-muted-foreground">
-                            {member.title}
+                          <p className="text-[11px] text-slate-400 truncate">
+                            @{u.username || "user"}
                           </p>
                         </div>
-                        {member.id === currentUser.id && (
-                          <Badge variant="outline" className="text-[9px] px-1 py-0">
-                            You
-                          </Badge>
-                        )}
                       </div>
-                    ))}
-                  </div>
+                      <Badge
+                        variant="secondary"
+                        className={cn(
+                          "px-2 py-0.5 text-[10px] font-mono font-medium shrink-0 whitespace-nowrap",
+                          roleLabel === "INSTRUCTOR"
+                            ? "bg-amber-50 text-amber-700 border border-amber-200"
+                            : "bg-indigo-50 text-indigo-700 border border-indigo-200"
+                        )}
+                      >
+                        {roleLabel}
+                      </Badge>
+                    </button>
+                  );
+                })
+              ) : (
+                <div className="p-6 text-center text-xs text-slate-400">
+                  No matching users found.
                 </div>
-              </>
-            )}
+              )}
+            </div>
           </div>
-        </aside>
-      )}
 
-      {/* ── Create Group Dialog ─────────────────────────────────────────── */}
-      <CreateGroupDialog
-        open={showCreateGroup}
-        onOpenChange={setShowCreateGroup}
-        currentUser={{ id: currentUser.id, fullName: currentUser.fullName }}
-        availableUsers={availableUsers}
-        onCreateGroup={handleCreateGroup}
-      />
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowNewDirectChat(false)}
+              className="rounded-xl text-xs"
+            >
+              Cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Modal: Create New Group Dialog ─────────────────────────────────── */}
+      <Dialog open={showCreateGroup} onOpenChange={setShowCreateGroup}>
+        <DialogContent className="rounded-2xl max-w-md">
+          <DialogHeader>
+            <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#0B3F8C]">
+              <UsersThree size={22} weight="fill" />
+            </div>
+            <DialogTitle className="text-lg font-bold text-[#082B63]">
+              Create Discussion Group
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Select peers and instructors to join this live conversation.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-[#082B63]">Group Title</Label>
+              <Input
+                value={groupTitle}
+                onChange={(e) => setGroupTitle(e.target.value)}
+                placeholder="e.g. Spring Boot & Next.js Study Group"
+                className="h-10 rounded-xl text-xs"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-semibold text-[#082B63]">Add Members</Label>
+                <span className="text-[11px] text-slate-400">
+                  {selectedMemberIds.length} selected
+                </span>
+              </div>
+              <Input
+                value={groupUserSearchQuery}
+                onChange={(e) => setGroupUserSearchQuery(e.target.value)}
+                placeholder="Search community users..."
+                className="h-9 rounded-xl text-xs"
+              />
+
+              <div className="max-h-48 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200 p-1">
+                {filteredGroupUsers.map((u, i) => {
+                  const uid = String(u.userId || u.id || `user-${i}`);
+                  const isChecked = selectedMemberIds.includes(uid);
+                  const displayName = u.fullName || u.name || u.username || "Member";
+                  return (
+                    <div
+                      key={uid}
+                      onClick={() => {
+                        setSelectedMemberIds((prev) =>
+                          isChecked ? prev.filter((id) => id !== uid) : [...prev, uid]
+                        );
+                      }}
+                      className={cn(
+                        "flex items-center justify-between p-2 rounded-lg text-xs cursor-pointer transition-colors",
+                        isChecked ? "bg-blue-50 text-[#0B3F8C] font-semibold" : "hover:bg-slate-50"
+                      )}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <UserAvatar
+                          name={displayName}
+                          imageUrl={u.avatarUrl || u.profileImageUrl}
+                          size="sm"
+                          className="h-6 w-6 ring-1 ring-slate-200 shrink-0"
+                        />
+                        <span className="truncate">{displayName}</span>
+                      </div>
+                      <Badge variant="outline" className="text-[10px] uppercase font-mono shrink-0 whitespace-nowrap">
+                        {u.role || "student"}
+                      </Badge>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              onClick={() => setShowCreateGroup(false)}
+              className="rounded-xl text-xs"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleCreateGroupSubmit}
+              disabled={isCreatingGroup || !groupTitle.trim() || selectedMemberIds.length === 0}
+              className="rounded-xl bg-[#0B3F8C] text-white hover:bg-[#082B63] text-xs font-semibold"
+            >
+              {isCreatingGroup ? "Creating..." : "Create Group"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
+export default MessagesWorkspace;

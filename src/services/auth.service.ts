@@ -82,6 +82,13 @@ export async function loginWithApi(credentials: { email: string; password: strin
     unknown
   >;
 
+  const rawAvatar =
+    (rawUser.avatarUrl as string) ||
+    (rawUser.profileImageUrl as string) ||
+    (rawUser.avatar as string) ||
+    (rawUser.image as string) ||
+    undefined;
+
   const user: UserSummary = {
     id: String(rawUser.id || rawUser.userId || "user-1"),
     firstName:
@@ -103,6 +110,8 @@ export async function loginWithApi(credentials: { email: string; password: strin
       ((rawUser.roles as string[])?.[0]?.replace("ROLE_", "")) ||
       "STUDENT"
     ) as "STUDENT" | "INSTRUCTOR" | "ADMIN",
+    avatar: rawAvatar,
+    profileImageUrl: rawAvatar,
   };
 
   // 1. Sync Zustand Auth Store

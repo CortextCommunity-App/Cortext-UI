@@ -49,6 +49,7 @@ export interface RawBackendAuthor {
   name?: string;
   role?: string;
   avatarUrl?: string;
+  profileImageUrl?: string;
   profilePicture?: string;
 }
 
@@ -158,7 +159,7 @@ export function normalizeBackendQuestion(item: RawBackendQuestion): MockQuestion
   ) as "Student" | "Instructor" | "Admin";
 
   const authorAvatarUrl =
-    item.author?.avatarUrl || item.author?.profilePicture || item.authorAvatarUrl || undefined;
+    item.author?.avatarUrl || item.author?.profileImageUrl || item.author?.profilePicture || item.authorAvatarUrl || undefined;
 
   const rawTags = item.tags ?? [];
   const tags: string[] = Array.isArray(rawTags)
@@ -442,21 +443,42 @@ export const questionService = {
 
   async getTopContributors(): Promise<TopContributorDTO[]> {
     try {
-      const data = await apiClient.get<Array<{ userId?: string; firstName?: string; lastName?: string; profileImageUrl?: string; reputationScore?: number }> | { content: Array<{ userId?: string; firstName?: string; lastName?: string; profileImageUrl?: string; reputationScore?: number }> }>("/leaderboard");
-      const items = Array.isArray(data)
-        ? data
-        : Array.isArray((data as { content?: Array<{ userId?: string; firstName?: string; lastName?: string; profileImageUrl?: string; reputationScore?: number }> }).content)
-          ? (data as { content: Array<{ userId?: string; firstName?: string; lastName?: string; profileImageUrl?: string; reputationScore?: number }> }).content
-          : [];
+      const data = await apiClient.get<Record<string, unknown>>("/leaderboard");
+      const anyData = data as Record<string, unknown>;
+      let items: Array<{
+        userId?: string;
+        id?: string;
+        username?: string;
+        firstName?: string;
+        lastName?: string;
+        fullName?: string;
+        profileImageUrl?: string;
+        avatarUrl?: string;
+        reputationScore?: number;
+        reputation?: number;
+      }> = [];
 
-      return items.map((item) => ({
-        id: item.userId || "",
-        firstName: item.firstName,
-        lastName: item.lastName,
-        username: `${item.firstName || "User"} ${item.lastName || ""}`.trim(),
-        avatarUrl: item.profileImageUrl,
-        reputation: item.reputationScore ?? 0,
-      }));
+      if (Array.isArray(data)) {
+        items = data;
+      } else if (anyData && Array.isArray(anyData.content)) {
+        items = anyData.content as typeof items;
+      } else if (anyData && anyData.payload && Array.isArray((anyData.payload as Record<string, unknown>).content)) {
+        items = (anyData.payload as { content: typeof items }).content;
+      } else if (anyData && Array.isArray(anyData.payload)) {
+        items = anyData.payload as typeof items;
+      }
+
+      return items.map((item) => {
+        const fullName = item.fullName || (item.firstName ? `${item.firstName} ${item.lastName || ""}`.trim() : item.username || "Contributor");
+        return {
+          id: item.userId || item.id || "",
+          firstName: item.firstName,
+          lastName: item.lastName,
+          username: item.username || fullName,
+          avatarUrl: item.profileImageUrl || item.avatarUrl,
+          reputation: item.reputationScore ?? item.reputation ?? 0,
+        };
+      });
     } catch {
       return [];
     }

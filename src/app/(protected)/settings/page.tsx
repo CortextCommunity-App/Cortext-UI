@@ -1,15 +1,33 @@
 import { auth } from "@/auth";
 import { AccountSettingsWorkspace } from "@/components/settings/AccountSettingsWorkspace";
-import { getCurrentMockUser } from "@/lib/mock-users";
+import { profileService, type UserProfile } from "@/services/profile.service";
 
 export default async function SettingsPage() {
   const session = await auth();
-  const currentUser = getCurrentMockUser(session);
+
+  let profile: UserProfile | null = null;
+  try {
+    profile = await profileService.getMyProfile();
+  } catch {
+    profile = null;
+  }
 
   return (
     <div className="relative w-full max-w-none space-y-6">
-      {/* TODO: Connect settings changes to Spring Boot PUT /api/v1/users/me and PUT /api/v1/auth/password later */}
-      <AccountSettingsWorkspace initialUser={currentUser} />
+      <AccountSettingsWorkspace
+        initialProfile={profile}
+        sessionUser={
+          session?.user
+            ? {
+                id: session.user.id || undefined,
+                name: session.user.name,
+                email: session.user.email,
+                image: session.user.image,
+                role: session.user.role,
+              }
+            : undefined
+        }
+      />
     </div>
   );
 }

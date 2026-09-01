@@ -5,16 +5,12 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
       {
-        protocol: "http",
-        hostname: "localhost",
-        port: "9000",
-        pathname: "/cortex-media/**",
+        protocol: "https",
+        hostname: "**",
       },
       {
         protocol: "http",
-        hostname: "localhost",
-        port: "8080",
-        pathname: "/**",
+        hostname: "**",
       },
     ],
   },

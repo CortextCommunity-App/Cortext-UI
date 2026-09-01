@@ -5,6 +5,8 @@ import { AppShell } from "@/components/layout/AppShell";
 import { getCurrentMockUser } from "@/lib/mock-users";
 import type { UserRole } from "@/types/auth";
 
+import { profileService } from "@/services/profile.service";
+
 export default async function ProtectedLayout({
   children,
 }: Readonly<{
@@ -20,6 +22,23 @@ export default async function ProtectedLayout({
     redirect("/login");
   }
 
+  let liveAvatarUrl: string | undefined = undefined;
+  let liveFullName: string | undefined = undefined;
+
+  if (token) {
+    try {
+      const profile = await profileService.getMyProfile();
+      if (profile?.avatarUrl) {
+        liveAvatarUrl = profile.avatarUrl;
+      }
+      if (profile?.fullName) {
+        liveFullName = profile.fullName;
+      }
+    } catch {
+      // Non-blocking fallback if backend is momentarily unreachable
+    }
+  }
+
   const currentUser = getCurrentMockUser(session);
   const userRole: UserRole =
     session?.user?.role || (currentUser.role as UserRole) || "student";
@@ -28,8 +47,13 @@ export default async function ProtectedLayout({
     <AppShell
       role={userRole}
       userId={session?.user?.id || currentUser.id}
-      userName={session?.user?.name || currentUser.fullName}
-      userImageUrl={session?.user?.image || currentUser.profileImageUrl || undefined}
+      userName={liveFullName || session?.user?.name || currentUser.fullName}
+      userImageUrl={
+        liveAvatarUrl ||
+        session?.user?.image ||
+        (token ? undefined : currentUser.profileImageUrl) ||
+        undefined
+      }
       userTitle={session?.user?.title || currentUser.title}
     >
       {children}

@@ -27,9 +27,10 @@ type ProfileHeaderProps = {
     answersGiven: number;
     badgesEarned: number;
   };
+  onEditProfile?: () => void;
 };
 
-export function ProfileHeader({ user, stats }: ProfileHeaderProps) {
+export function ProfileHeader({ user, stats, onEditProfile }: ProfileHeaderProps) {
   return (
     <div className="w-full overflow-hidden rounded-2xl sm:rounded-3xl border border-slate-200 bg-white shadow-2xs">
       {/* Task 1: IDE-Style Header Window Frame */}
@@ -101,17 +102,30 @@ export function ProfileHeader({ user, stats }: ProfileHeaderProps) {
 
               {/* Action buttons */}
               <div className="flex items-center gap-2">
-                <Button
-                  asChild
-                  variant="outline"
-                  size="sm"
-                  className="rounded-xl border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold h-8 px-3 shadow-2xs"
-                >
-                  <Link href="/settings">
+                {onEditProfile ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={onEditProfile}
+                    className="rounded-xl border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold h-8 px-3 shadow-2xs cursor-pointer"
+                  >
                     <Pencil className="mr-1.5 h-3.5 w-3.5" />
                     <span>Edit Profile</span>
-                  </Link>
-                </Button>
+                  </Button>
+                ) : (
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="rounded-xl border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold h-8 px-3 shadow-2xs"
+                  >
+                    <Link href="/settings">
+                      <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                      <span>Edit Profile</span>
+                    </Link>
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   size="icon"

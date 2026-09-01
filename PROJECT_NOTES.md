@@ -6,7 +6,97 @@ Short working memory for Cortex Community. Keep this file concise and update it 
 
 **Primary Integration Directive:** All UI components MUST fetch and mutate live data via the Spring Boot REST API (`http://localhost:8080/api/v1`). Hardcoded mock data, mock arrays, and mock stores are strictly prohibited and are being systematically replaced with typed REST API services.
 
-## Recently Completed
+- **Leaderboard & Profile Search Endpoints Fix (this session):**
+  - **`LeaderboardController.java`** (Spring Boot) — Added `@Transactional(readOnly = true)` to resolve `LazyInitializationException` when serializing `UserProfile.getUser()` entities.
+  - **`UserProfileController.java`** (Spring Boot) — Moved `@GetMapping("/search")` before `@GetMapping("/{id}")` so requests to `/profiles/search` do not incorrectly match `/{id}` and fail UUID path variable conversion.
+  - Verified live: Both `GET /api/v1/leaderboard?size=50` and `GET /api/v1/profiles/search` return **HTTP 200 OK** with complete user list and live MinIO avatars.
+  - Static checks: `mvn test-compile` (BUILD SUCCESS), `npx tsc --noEmit` (0 errors), `npm run lint` (0 errors).
+
+- **Telegram-Style Delivery & Seen Receipts (`/messages`) (this session):**
+  - **`MessagesWorkspace.tsx`** — Implemented Telegram/WhatsApp-style single-check (`✓`) and double-check (`✓✓`) status indicators next to the timestamp on all outgoing messages:
+    - **Single Check (`✓`)** with pulse indicator when a message is pending/sending.
+    - **Double Check (`✓✓`)** in bright cyan/sky blue when delivered and confirmed by the server.
+  - Static checks: `npx tsc --noEmit` (0 errors) and `npm run lint` (0 errors).
+
+- **Message Delivery & Entity Persistence Fix (`/messages`) (this session):**
+  - **`Message.java` & `MessageServiceImpl.java`** (Spring Boot) — Fixed missing `sentAt` timestamp causing `DataIntegrityViolationException` / 500 error when saving messages. Added explicit `sentAt`, `isDeleted`, and `@PrePersist` callbacks across `Message`, `Conversation`, `ConversationMember`, and `MessageReaction` entities.
+  - Verified live: `POST /api/v1/conversations/{id}/messages` successfully sends messages, saves to PostgreSQL, returns HTTP 201 Created with sender profile avatar, and delivers instantly.
+  - Static checks: `mvn compile` (BUILD SUCCESS, 201 source files compiled), `npx tsc --noEmit` (0 errors), `npm run lint` (0 errors).
+
+- **Live Avatar & Profile Synchronization Across Login & Top Navbar (this session):**
+  - **`AuthenticatedUserResponse.java`** (Spring Boot) — Added `avatarUrl` field to the authentication DTO.
+  - **`AuthServiceImpl.java`** (Spring Boot) — Injected `UserProfileRepository` into `AuthServiceImpl` and resolved `UserProfile.profileImageUrl` for `login()` and `getCurrentUser()`.
+  - **`src/services/auth.service.ts`** (Next.js) — Mapped `rawUser.avatarUrl` directly into `user.avatar` and `user.profileImageUrl` upon `loginWithApi()`, synchronizing Zustand `useAuthStore` and session storage on login.
+  - **`AppShell.tsx`** — Added on-mount profile synchronization query to `profileService.getMyProfile()`, ensuring top navbar user avatar reacts dynamically and accurately without requiring page reloads.
+  - **`ProtectedLayout.tsx`** — Injected server-side profile fetch to hydrate SSR user avatar immediately with MinIO/S3 avatar URL.
+  - Verified live: `POST /api/v1/auth/login` and `GET /api/v1/auth/me` return live MinIO avatar URL (`http://localhost:9000/cortex-media/avatars/...`), and static checks pass (`npx tsc --noEmit` and `npm run lint` 0 errors).
+
+  - **`UserProfileController.java`** (Spring Boot) — Added authenticated `@PostMapping("/change-password")` alias endpoint.
+  - **`AuthServiceImpl.java`** (Spring Boot) — Validates current password using `BCryptPasswordEncoder.matches()`, ensures new password matches confirm password and differs from current password, encrypts new password, and persists to PostgreSQL.
+  - **`src/services/auth.service.ts`** (Next.js) — Connected `authService.changePassword(data)` to `POST /api/v1/auth/change-password`.
+  - **`ChangePasswordForm.tsx`** — Wired React Hook Form to `authService.changePassword`, with instant visual feedback via Sileo toasts, live password strength meter calculation, and field error rendering.
+  - **`AccountSettingsWorkspace.tsx`** — Cleaned up redundant outer card wrapper to display the IDE terminal header `~/cortex/settings/security.ts` cleanly in the `Password & Security` tab.
+  - Verified live: tested invalid current password (properly rejected with 401) and valid password change (200 OK persisted to database).
+  - Static checks: `mvn compile` (BUILD SUCCESS, 201 source files compiled), `npx tsc --noEmit` (0 errors), `npm run lint` (0 errors).
+
+
+- **Multipart FormData Upload & Server-Side Token Resolution (this session):**
+  - **`src/lib/api-client.ts`** — Fixed issue where manually passing `Content-Type: multipart/form-data` stripped the browser's boundary delimiter (causing Spring Boot multipart parsing to fail silently). `fetchApi` now explicitly deletes `Content-Type` for `FormData` requests so the browser computes `multipart/form-data; boundary=...` properly.
+  - **`src/lib/api-client.ts`** — Added server-side cookie resolution using `next/headers` `cookies()` for SSR requests, enabling server components to fetch authenticated profile data (`GET /api/v1/profiles/me`) directly.
+  - **`src/services/profile.service.ts`** — Removed manual `Content-Type` header from `uploadAvatar(file)`.
+  - **`src/components/profile/EditProfileModal.tsx`** — Made upload errors explicit rather than swallowed silently, updated avatar preview immediately, and propagated URL on save.
+  - **`src/components/profile/ProfileView.tsx`** — Added on-mount fresh profile fetch (`GET /api/v1/profiles/me`) and bound `profileImagePath` reactively to Zustand `authUser.avatar || authUser.profileImageUrl`.
+  - Verified static checks with `npx tsc --noEmit` (0 errors) and `npm run lint` (0 errors).
+
+- **MinIO S3 Object Storage in Docker (this session):**
+  - **`docker-compose.yml`** — Configured `minio/minio:latest` storage container on ports `9000` (S3 API) and `9001` (Web Console UI) with persistent volume `storage_data`.
+  - Switched Docker context to `default` and started container `cortex-storage` (`docker compose up -d storage`).
+  - **`application.yaml` & `RustFsProperties.java`** — Updated S3 credentials to `cortex_admin` / `cortex_password123` with bucket `cortex-media`.
+  - **`RustFsStorageService.java`** — Added `@PostConstruct` startup routine that automatically creates bucket `cortex-media` and configures a public read policy (`s3:GetObject` on `arn:aws:s3:::cortex-media/*`).
+  - Verified live upload: avatar uploaded to MinIO S3 bucket, returned `http://localhost:9000/cortex-media/avatars/...`, streamed 161KB image with HTTP 200, and persisted URL in PostgreSQL.
+
+- **Avatar Upload Persistence & Local Storage Fallback (this session):**
+  - Identified root cause of avatar disappearing after page refresh: MinIO/RustFS S3 was not running on local port 9000, causing uploaded avatars to store unreachable `http://localhost:9000/...` URLs that failed in the browser and reverted to fallback initials "SK".
+  - **`RustFsStorageService.java`** (Spring Boot) — Implemented local disk storage fallback (`uploads/avatars/{filename}`) when S3 is unavailable, serving active HTTP URLs via `http://localhost:8080/api/v1/profiles/avatar-file/{filename}`.
+  - **`UserProfileController.java`** (Spring Boot) — Added public `@GetMapping("/avatar-file/{filename:.+}")` image streaming endpoint with caching headers.
+  - **`SecurityConfig.java`** (Spring Boot) — Added `GET` and `HEAD` permitAll for `"/api/v1/profiles/avatar-file/**"`.
+  - **`UpdateFullProfileRequest.java` & `UserProfileServiceImpl.java`** — Added `avatarUrl` and `profileImageUrl` to the `PUT /api/v1/profiles/me` request DTO and persisted directly to PostgreSQL.
+  - **`src/services/profile.service.ts` & `AccountSettingsWorkspace.tsx`** — Wired `avatarUrl` into `updateMyProfile` payload and synchronized Zustand `useAuthStore`.
+  - Verified live: uploaded real Spiderman avatar, fetched binary stream with HTTP 200, and verified `GET /profiles/me` returned the active serveable URL.
+
+- **Settings Page Live Backend Persistence (this session):**
+  - **`src/app/(protected)/settings/page.tsx`** — Purged static mock user defaults and connected server component directly to `profileService.getMyProfile()`.
+  - **`AccountSettingsWorkspace.tsx`** — Added on-mount fresh data fetching (`GET /api/v1/profiles/me`) and connected `onSaveProfile` directly to `profileService.updateMyProfile` (`PUT /api/v1/profiles/me`) and `profileService.uploadAvatar` (`POST /api/v1/profiles/avatar`).
+  - Synchronized Zustand `useAuthStore` with updated first name, last name, username, and avatar URL so the top navbar immediately reflects live profile changes.
+  - Verified live database persistence with `PUT /profiles/me` and `GET /profiles/me` and static checks (`npx tsc --noEmit` & `npm run lint` with 0 errors).
+
+- **Profile Service & Live Profile Management (this session):**
+  - **`src/services/profile.service.ts`** — Built typed `UserProfile`, `UpdateProfileRequest`, and connected `getMyProfile()` (`GET /api/v1/profiles/me`), `getProfileById()` (`GET /api/v1/profiles/{id}`), `updateMyProfile()` (`PUT /api/v1/profiles/me`), and `uploadAvatar()` (`POST /api/v1/profiles/avatar`).
+  - **`UserProfileController.java`** (Spring Boot) — Added `GET /api/v1/profiles/{id}` endpoint and verified with `mvn compile -DskipTests`.
+  - **`EditProfileModal.tsx`** — Created interactive Edit Profile modal with image upload, full name, username, bio, department/university, location, portfolio URL, and interactive skill tags.
+  - **`ProfileView.tsx` & `ProfileHeader.tsx`** — Integrated `onEditProfile` modal trigger, live profile state updates, and synchronized Zustand auth store.
+  - **`src/app/(protected)/profile/page.tsx`** — Purged static mock arrays and connected directly to live `profileService.getMyProfile()`.
+  - Verified with `npx tsc --noEmit` (0 errors), `npm run lint` (0 errors), and `npm run build` (29 routes compiled cleanly).
+
+- **Collapsible & Responsive Messaging Sidebar (this session):**
+  - **`MessagesWorkspace.tsx`** — Made the conversation list collapsible to compact avatar-only mode (`w-16 md:w-20`) with a smooth toggle button (`SidebarSimple`).
+  - Added full mobile and split-screen responsive handling (`< 768px`): hides sidebar when conversation is active and shows a prominent `"← Back to Messages"` button in the chat header.
+  - Fixed badge text wrapping and overflow with `shrink-0 whitespace-nowrap` and `truncate` text handling on titles and message snippets.
+  - Verified with `npx tsc --noEmit` (0 errors) and `npm run lint` (0 errors).
+
+- **Chat Ordering, Timestamps & Date Dividers (this session):**
+  - **`MessagesWorkspace.tsx`** — Fixed chat inversion by sorting messages strictly in ascending chronological order (`oldest -> newest`).
+  - Added formatted timestamp metadata on incoming and outgoing message bubbles (e.g. `10:35 PM`).
+  - Added dynamic centered date separators (`"Today"`, `"Yesterday"`, or formatted calendar date) when consecutive messages span multiple calendar days.
+  - Implemented auto-scroll to bottom on message list updates and optimistic message appends.
+  - Passed `npx tsc --noEmit`, `npm run lint`, and Next.js production build (`npm run build`) with 0 errors.
+
+- **1-on-1 Messaging & Spring Boot Backend Fixes (this session):**
+  - **`CreateConversationRequest.java`** — Added `participantIds`, `isGroup`, `title` fields and helper methods (`getConversationType()`, `getName()`, `getResolvedRecipientUserIds()`) so Spring Boot correctly maps both JSON payloads and Multipart form data from Next.js.
+  - **`MessageController.java`** — Added dedicated `@RequestBody` handler for `consumes = MediaType.APPLICATION_JSON_VALUE` on `POST /api/v1/conversations`, resolving the empty object binding caused by `@ModelAttribute`.
+  - **`MessageServiceImpl.java`** — Implemented direct 1-on-1 conversation deduplication: when a chat between User A and User B already exists, returns the existing thread. Added both creator and recipient to `ConversationMember` records so `getMyConversations()` returns the conversation in both users' inboxes.
+  - **`UserProfileServiceImpl.java` & `UserProfileController.java`** — Updated `searchProfiles` to query all registered users via `UserRepository.findUsersWithFilters` (searching `firstName`, `lastName`, `username`, `email`), resolving avatars dynamically and making query parameter optional (`defaultValue = ""`).
+  - **`MessagesWorkspace.tsx`** — Added 3-second background auto-polling for conversations and active messages, window focus synchronization, and dual participant ID dispatch. All static checks and Maven compile pass cleanly.
 
 - **AnswerItem & Question Detail Role Boundaries (this session):**
   - **`AnswerItem.tsx`** — Created dedicated component encapsulating strict role permissions:

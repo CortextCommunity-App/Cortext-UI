@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types/auth";
 import { TopNavbar } from "@/components/layout/TopNavbar";
 import { Sidebar } from "@/components/sidebar/Sidebar";
 import { useAuthStore } from "@/store/useAuthStore";
+import { profileService } from "@/services/profile.service";
 
 type AppShellProps = {
   role: UserRole;
@@ -30,6 +31,34 @@ export function AppShell({
 
   const authUser = useAuthStore((s) => s.user);
 
+  useEffect(() => {
+    // Keep avatar and profile in sync with Spring Boot REST API
+    profileService
+      .getMyProfile()
+      .then((profile) => {
+        if (profile?.avatarUrl) {
+          const current = useAuthStore.getState().user;
+          const [fName, ...lParts] = (profile.fullName || "").split(" ");
+          useAuthStore.getState().setUser({
+            id: profile.id || current?.id || "",
+            firstName: fName || current?.firstName || "",
+            lastName: lParts.join(" ") || current?.lastName || "",
+            username: profile.username || current?.username || "",
+            email: profile.email || current?.email || "",
+            role: (profile.role || current?.role || "STUDENT") as
+              | "STUDENT"
+              | "INSTRUCTOR"
+              | "ADMIN",
+            avatar: profile.avatarUrl,
+            profileImageUrl: profile.avatarUrl,
+          });
+        }
+      })
+      .catch(() => {
+        // Silently ignore if offline or unauthenticated
+      });
+  }, []);
+
   const activeUserName = authUser
     ? `${authUser.firstName || ""} ${authUser.lastName || ""}`.trim() ||
       authUser.username ||
@@ -44,6 +73,7 @@ export function AppShell({
     rawRole === "admin" || rawRole === "instructor" ? rawRole : "student";
 
   const activeUserId = authUser?.id || userId;
+  const activeUserImageUrl = authUser?.avatar || authUser?.profileImageUrl || userImageUrl;
 
   return (
     <div className="flex h-dvh overflow-hidden bg-[var(--color-page-background)]">
@@ -74,7 +104,7 @@ export function AppShell({
           role={activeRole}
           userId={activeUserId}
           userName={activeUserName}
-          userImageUrl={userImageUrl}
+          userImageUrl={activeUserImageUrl}
           userTitle={userTitle}
           onMenuClick={() => setMobileSidebarOpen(true)}
         />
