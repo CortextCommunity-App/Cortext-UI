@@ -15,8 +15,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { sileo } from "sileo";
 import type { CalendarEvent } from "@/store/use-event-store";
-import { useReputationStore } from "@/store/use-reputation-store";
-import { useNotificationStore } from "@/store/use-notification-store";
 import { apiClient } from "@/lib/api-client";
 import { Html5Qrcode } from "html5-qrcode";
 
@@ -50,9 +48,6 @@ export function EventScannerDialog({
   const [lastScannedAttendee, setLastScannedAttendee] = React.useState<Attendee | null>(null);
   const html5QrCodeRef = React.useRef<Html5Qrcode | null>(null);
 
-  const awardPoints = useReputationStore((state) => state.awardPoints);
-  const addNotification = useNotificationStore((state) => state.addNotification);
-
   // QR Check-in processor
   const handleProcessCheckIn = React.useCallback(
     async (decodedText: string) => {
@@ -81,12 +76,10 @@ export function EventScannerDialog({
         return;
       }
 
-      try {
-        // Attempt Spring Boot check-in endpoint when API is available
-        await apiClient.post(`/events/${event.id}/check-in`, { attendeeId: targetAttendee.id }).catch(() => {});
-      } catch {
-        // Handled via local demo state
-      }
+      await apiClient.patch(
+        `/events/${event.id}/check-in`,
+        { ticketCode: decodedText.trim(), userId: targetAttendee.id },
+      );
 
       onCheckInSuccess(targetAttendee.id);
       setLastScannedAttendee({
@@ -95,29 +88,12 @@ export function EventScannerDialog({
         checkedInAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       });
 
-      // Award +20 points for hackathon/event attendance
-      awardPoints(
-        targetAttendee.id,
-        20,
-        `Checked in at ${event.title}`,
-        `/events/${event.id}`
-      );
-
-      // Add Notification
-      addNotification({
-        userId: targetAttendee.id,
-        type: "system",
-        title: "Event Check-In Confirmed",
-        description: `You earned 20 reputation points for attending ${event.title}!`,
-        targetUrl: `/events/${event.id}`,
-      });
-
       sileo.success({
-        title: "Attendee Checked In! (+20 pts)",
-        description: `${targetAttendee.name} verified successfully. Reputation score updated.`,
+        title: "Attendee Checked In!",
+        description: `${targetAttendee.name} verified successfully by the server.`,
       });
     },
-    [attendees, event.id, event.title, onCheckInSuccess, awardPoints, addNotification]
+    [attendees, event.id, onCheckInSuccess]
   );
 
   // Enforce Physical Laptop Webcam Device ID & Lifecycle

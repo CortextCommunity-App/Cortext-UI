@@ -36,22 +36,28 @@ export type ProfileStat = {
 };
 
 export type ProfileQuestion = {
+  id?: string;
   title: string;
   description?: string;
   tags: string[];
   answers: number;
   upvotes?: number;
   views?: number;
-  status?: "Open" | "Answered" | "Instructor Verified";
+  status?: "Open" | "Answered" | "Instructor Verified" | string;
   savedDate?: string;
 };
 
 export type ProfileEvent = {
+  id?: string;
   title: string;
   date: string;
-  type: "Workshop" | "Hackathon" | "Q&A Session";
-  status: "Upcoming" | "Joined";
+  type?: string;
+  status?: string;
+  location?: string;
   organizer: string;
+  ticketCode?: string;
+  checkedIn?: boolean;
+  coverImageUrl?: string;
 };
 
 export type ProfileActivity = {

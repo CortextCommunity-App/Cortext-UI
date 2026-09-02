@@ -2,7 +2,6 @@
 
 import { AuthError } from "next-auth";
 import { signIn } from "@/auth";
-import { findMockUserByEmail } from "@/lib/mock-users";
 import { getRoleRedirectPath } from "@/lib/role-redirect";
 
 export type LoginActionState = {
@@ -15,13 +14,12 @@ export async function loginWithCredentials(
 ): Promise<LoginActionState> {
   const email = String(formData.get("email") ?? "");
   const password = String(formData.get("password") ?? "");
-  const user = findMockUserByEmail(email);
 
   try {
     await signIn("credentials", {
       email,
       password,
-      redirectTo: getRoleRedirectPath(user?.role ?? "student"),
+      redirectTo: getRoleRedirectPath("student"),
     });
   } catch (error) {
     if (error instanceof AuthError) {

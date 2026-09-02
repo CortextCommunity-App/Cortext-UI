@@ -75,11 +75,14 @@ const token = localStorage.getItem("token");
             <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
               <div className="space-y-2">
                 {label ? (
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-sm font-semibold uppercase tracking-[0.28em] text-[#082B63]">
                       {label}
                     </h3>
-                    <span className="inline-flex items-center rounded-xl bg-[#EAF2FF] px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]">
+                    <span className="inline-flex items-center rounded-lg bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-mono font-medium text-slate-600">
+                      Optional
+                    </span>
+                    <span className="inline-flex items-center rounded-lg bg-[#EAF2FF] border border-blue-200/60 px-2 py-0.5 text-[11px] font-semibold text-[#0B3F8C]">
                       Markdown supported
                     </span>
                   </div>

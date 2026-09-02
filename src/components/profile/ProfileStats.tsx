@@ -8,8 +8,6 @@ import {
 } from "@phosphor-icons/react/dist/ssr";
 import { Card, CardContent } from "@/components/ui/card";
 import type { ProfileStat } from "./types";
-import { useEffect } from "react";
-import { useReputationStore } from "@/store/use-reputation-store";
 
 type ProfileStatsProps = {
   stats: ProfileStat[];
@@ -19,37 +17,7 @@ type ProfileStatsProps = {
 const statIcons = [Question, ChatCircleDots, Star, Trophy];
 
 export function ProfileStats({ stats, userId }: ProfileStatsProps) {
-  const hasHydrated = useReputationStore((state) => state.hasHydrated);
-  useReputationStore((state) => (userId ? state.userStates[userId] : undefined));
-
-  useEffect(() => {
-    useReputationStore.persist.rehydrate();
-  }, []);
-
-  const dynamicStats =
-    userId && hasHydrated ? useReputationStore.getState().getUserStats(userId) : null;
-  const displayStats =
-    !dynamicStats
-      ? stats
-      : stats.map((stat) => {
-          if (stat.label === "Questions Asked") {
-            return { ...stat, value: String(dynamicStats.questionsAsked) };
-          }
-
-          if (stat.label === "Answers Given") {
-            return { ...stat, value: String(dynamicStats.answersGiven) };
-          }
-
-          if (stat.label === "Reputation") {
-            return { ...stat, value: String(dynamicStats.reputation) };
-          }
-
-          if (stat.label === "Badges Earned") {
-            return { ...stat, value: String(dynamicStats.badgesEarned) };
-          }
-
-          return stat;
-        });
+  const displayStats = stats;
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

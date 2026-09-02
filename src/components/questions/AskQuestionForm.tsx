@@ -53,7 +53,7 @@ export function AskQuestionForm() {
   const [title, setTitle] = useState("");
   const [selectedTags, setSelectedTags] = useState<string[]>(["Java", "Spring Boot"]);
   const [customTagInput, setCustomTagInput] = useState("");
-  const [content, setContent] = useState(markdownStarter);
+  const [content, setContent] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingTaxonomy, setIsLoadingTaxonomy] = useState(true);
@@ -145,10 +145,6 @@ export function AskQuestionForm() {
       nextErrors.title = "Enter a clear question title.";
     }
 
-    if (!content.trim()) {
-      nextErrors.content = "Add a Markdown description for your question.";
-    }
-
     if (selectedTags.length === 0) {
       nextErrors.tags = "Please select or enter at least one tag.";
     }
@@ -163,9 +159,10 @@ export function AskQuestionForm() {
 
     try {
       const selectedCat = categories.find((c) => String(c.id) === String(selectedCategoryId));
+      const resolvedContent = content.trim() || title.trim();
       const payload = {
         title: title.trim(),
-        content: content.trim(),
+        content: resolvedContent,
         categoryId: selectedCategoryId || null,
         categoryName: selectedCat?.name || selectedCat?.categoryName,
         tagNames: selectedTags,

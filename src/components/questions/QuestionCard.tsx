@@ -40,7 +40,6 @@ import {
 } from "@/components/ui/dialog";
 import { UserAvatar } from "@/components/users/UserAvatar";
 import type { MockQuestion } from "@/lib/mock-questions";
-import { getMockUserByFullName } from "@/lib/mock-users";
 import { questionService } from "@/services/question.service";
 import { cn } from "@/lib/utils";
 import { sileo } from "sileo";
@@ -70,10 +69,9 @@ export function QuestionCard({
   onVerify,
   isVerified = false,
 }: QuestionCardProps) {
-  const authorUser = getMockUserByFullName(question.authorName);
-  const authorHref = authorUser ? `/users/${authorUser.username}` : null;
-  const authorId = authorUser?.id || "user-1";
-  const authorUsername = authorUser?.username || question.authorName.toLowerCase().replace(/\s+/g, "-");
+  const authorId = question.authorId || "";
+  const authorUsername = question.authorUsername || question.authorName.toLowerCase().replace(/\s+/g, "-");
+  const authorHref = authorId ? `/users/${authorUsername}` : null;
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [banModalOpen, setBanModalOpen] = useState(false);

@@ -22,7 +22,7 @@ Prioritized roadmap for Cortex Community.
 | 3 | Bookmarks page backed by saved questions | `/bookmarks` |
 | 4 | Full notifications page | `/notifications` |
 | 5 | Settings page for profile/preferences/notification toggles | `/settings` |
-| 6 | (Completed) Events and hackathons calendar page | `/events` |
+| 6 | (Completed) Live events and hackathons discovery page | `/events` |
 | 7 | Improve profile edit flow once backend direction is clear | `/profile` |
 
 ## 3. Instructor Features

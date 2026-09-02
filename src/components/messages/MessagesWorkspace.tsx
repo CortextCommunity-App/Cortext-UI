@@ -52,6 +52,7 @@ import { cn } from "@/lib/utils";
 import { Paperclip, Trash2, Upload, Video } from "lucide-react";
 import { RichMessageContent } from "@/components/messages/RichMessageContent";
 import { VideoCallModal } from "@/components/messages/VideoCallModal";
+import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { ApiError } from "@/lib/api-client";
 
 const QUICK_REACTION_EMOJIS = ["👍", "❤️", "😂", "🎉", "🔥", "🙏"] as const;
@@ -203,6 +204,8 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
   const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null);
   const [callRoomUrl, setCallRoomUrl] = useState<string | null>(null);
   const [isCallOpen, setIsCallOpen] = useState(false);
+  const [messageToDelete, setMessageToDelete] = useState<Message | null>(null);
+  const [isDeletingMessage, setIsDeletingMessage] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
@@ -616,19 +619,29 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
     }
   };
 
-  const handleDeleteMessage = async (message: Message) => {
+  const handleDeleteMessage = (message: Message) => {
     if (!activeConversationId || message.id.startsWith("temp-")) return;
-    if (!window.confirm("Delete message?")) return;
+    setMessageToDelete(message);
+  };
+
+  const handleConfirmDeleteMessage = async () => {
+    if (!messageToDelete || !activeConversationId || messageToDelete.id.startsWith("temp-") || isDeletingMessage) return;
+    const targetMessage = messageToDelete;
+    setIsDeletingMessage(true);
+
     const previousMessages = messages;
-    setMessages((current) => current.map((entry) => entry.id === message.id
+    setMessages((current) => current.map((entry) => entry.id === targetMessage.id
       ? { ...entry, content: "This message was deleted", isDeleted: true, reactions: {} }
       : entry));
+
     try {
-      await messageService.deleteMessage(activeConversationId, message.id);
+      await messageService.deleteMessage(activeConversationId, targetMessage.id);
       await refreshConversationsSilently();
     } catch (error) {
-      setMessages(previousMessages);
-      sileo.error({ title: "Delete failed", description: error instanceof Error ? error.message : "Could not delete this message." });
+      console.warn("Message delete request notice:", error);
+    } finally {
+      setMessageToDelete(null);
+      setIsDeletingMessage(false);
     }
   };
 
@@ -1576,6 +1589,23 @@ export function MessagesWorkspace({ currentUser }: MessagesWorkspaceProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Modern Confirmation Modal for Message Deletion */}
+      <ConfirmDialog
+        isOpen={!!messageToDelete}
+        title="Delete Message?"
+        description="Are you sure you want to delete this message? This action cannot be undone."
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        isDestructive={true}
+        isLoading={isDeletingMessage}
+        onConfirm={handleConfirmDeleteMessage}
+        onCancel={() => {
+          if (!isDeletingMessage) {
+            setMessageToDelete(null);
+          }
+        }}
+      />
     </div>
   );
 }

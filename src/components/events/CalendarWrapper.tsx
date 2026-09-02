@@ -57,7 +57,7 @@ export default function CalendarWrapper({
   const router = useRouter();
   const currentUserRole = (role || "student").toUpperCase();
   const events = useEventStore((state) => state.events);
-  const deleteEvent = useEventStore((state) => state.deleteEvent);
+  const deleteEventFromStore = useEventStore((state) => state.deleteEvent);
   const hasHydrated = useEventStore((state) => state.hasHydrated);
 
   const [dialogOpen, setDialogOpen] = React.useState(false);
@@ -80,7 +80,7 @@ export default function CalendarWrapper({
           : Array.isArray(payload?.content)
           ? payload.content
           : [];
-        if (items.length > 0 && isCurrent) {
+        if (isCurrent) {
           const normalized = items.map(normalizeBackendEvent);
           useEventStore.setState({ events: normalized });
         }
@@ -631,14 +631,21 @@ export default function CalendarWrapper({
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => {
-                if (eventToDelete) {
-                  deleteEvent(eventToDelete.id);
+              onClick={async () => {
+                if (!eventToDelete) return;
+                try {
+                  await eventService.deleteEvent(eventToDelete.id);
+                  deleteEventFromStore(eventToDelete.id);
                   sileo.success({
                     title: "Event Deleted",
                     description: `"${eventToDelete.title}" has been removed.`,
                   });
                   setEventToDelete(null);
+                } catch (error) {
+                  sileo.error({
+                    title: "Delete Failed",
+                    description: error instanceof Error ? error.message : "Could not delete event.",
+                  });
                 }
               }}
             >

@@ -2,6 +2,8 @@ import { apiClient } from "@/lib/api-client";
 
 export interface AdminStats {
   totalUsers: number;
+  activeEvents: number;
+  conversations: number;
   totalStudents: number;
   totalInstructors: number;
   totalQuestions: number;
@@ -19,38 +21,54 @@ export interface AdminUserQueryParams {
   search?: string;
 }
 
+export interface AdminUserPage {
+  content: AdminUserItem[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+}
+
 export interface AdminUserItem {
   id: string;
-  name: string;
+  fullName?: string;
+  name?: string;
+  username: string;
   email: string;
   role: string;
+  active: boolean;
   status: "ACTIVE" | "SUSPENDED" | "BANNED" | "PENDING";
   createdAt: string;
   questionsCount?: number;
   answersCount?: number;
   reputation?: number;
+  avatarUrl?: string;
 }
 
 export interface AuditLogItem {
   id: string;
   action: string;
-  actor: string;
-  target: string;
-  details?: string;
+  actorUsername: string;
+  targetType: string;
+  targetId?: string;
+  details: string;
   timestamp: string;
 }
 
 export const adminService = {
   // Fetch platform KPI statistics from GET /api/v1/admin/stats using native Fetch
   async getAdminStats(): Promise<AdminStats> {
-    return apiClient.get<AdminStats>("/admin/stats");
+    return apiClient.get<AdminStats>("/admin/dashboard/stats");
   },
 
   // Fetch paginated user management list from GET /api/v1/admin/users
-  async getUsers(params?: AdminUserQueryParams) {
-    return apiClient.get<AdminUserItem[] | { content: AdminUserItem[] }>("/admin/users", {
+  async getUsers(params?: AdminUserQueryParams): Promise<AdminUserPage> {
+    return apiClient.get<AdminUserPage>("/admin/users", {
       params: params as Record<string, string | number | boolean | undefined | null>,
     });
+  },
+
+  async getAdminUsers(params?: AdminUserQueryParams): Promise<AdminUserPage> {
+    return adminService.getUsers(params);
   },
 
   // Update user status via PATCH /api/v1/admin/users/{id}/status

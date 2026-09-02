@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo } from "react";
+import { useEffect, useState } from "react";
 import { JetBrains_Mono } from "next/font/google";
 import { sileo } from "sileo";
 import {
@@ -15,25 +15,16 @@ import {
   Trophy,
   UserPlus,
 } from "@phosphor-icons/react";
-import { getMockAchievementsByUserId } from "@/lib/mock-achievements";
 import type { MockQuestion } from "@/lib/mock-questions";
-import { mockQuestions } from "@/lib/mock-questions";
-import type { MockUser } from "@/lib/mock-users";
-import {
-  getPublicUserBadges,
-  getPublicUserStats,
-  getRecentAnswersForUser,
-  getRecentQuestionsForUser,
-  mergeQuestionsWithSeed,
-} from "@/lib/users";
+import type { UserProfile } from "@/services/profile.service";
+import { questionService, normalizeBackendQuestion } from "@/services/question.service";
+import { messageService } from "@/services/message.service";
+import type { MockBadge } from "@/data/mock-badges";
 import { cn } from "@/lib/utils";
 import { BadgePill } from "@/components/profile/badge-ui";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { useMessageStore } from "@/store/use-message-store";
-import { useQuestionStore } from "@/store/use-question-store";
-import { useReputationStore } from "@/store/use-reputation-store";
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
@@ -42,8 +33,14 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 type PublicUserProfilePageProps = {
-  currentUser: Pick<MockUser, "id" | "fullName" | "role">;
-  publicUser: MockUser;
+  currentUser: { id: string; fullName: string; role: string };
+  publicUser: UserProfile & {
+    profileImageUrl?: string;
+    topics?: string[];
+    learningFocus?: string;
+    careerGoal?: string;
+    joinedAt?: string;
+  };
 };
 
 type PublicUserNotFoundProps = {
@@ -60,8 +57,8 @@ function getInitials(name: string) {
     .toUpperCase();
 }
 
-function getRoleBadgeClassName(role: MockUser["role"]) {
-  if (role === "instructor") {
+function getRoleBadgeClassName(role: string) {
+  if (role.toLowerCase() === "instructor") {
     return "border-primary/20 bg-primary/10 text-primary";
   }
 
@@ -72,7 +69,7 @@ function getRoleBadgeClassName(role: MockUser["role"]) {
   return "border-border bg-muted/60 text-muted-foreground";
 }
 
-function formatRole(role: MockUser["role"]) {
+function formatRole(role: string) {
   return role.charAt(0).toUpperCase() + role.slice(1);
 }
 
@@ -118,44 +115,35 @@ export function PublicUserProfilePage({
 }: PublicUserProfilePageProps) {
   const router = useRouter();
   const isSelf = currentUser.id === publicUser.id;
-  const questionStoreHydrated = useQuestionStore((state) => state.hasHydrated);
-  const persistedQuestions = useQuestionStore((state) => state.questions);
-  const reputationHydrated = useReputationStore((state) => state.hasHydrated);
-  const messageHydrated = useMessageStore((state) => state.hasHydrated);
-  useReputationStore((state) => state.userStates[publicUser.id]);
-  const ensureDirectConversation = useMessageStore(
-    (state) => state.ensureDirectConversation,
-  );
+  const [recentQuestions, setRecentQuestions] = useState<MockQuestion[]>([]);
+  const [recentAnswers, setRecentAnswers] = useState<Array<{ answer: MockQuestion["answers"][number]; question: MockQuestion }>>([]);
 
   useEffect(() => {
-    useQuestionStore.persist.rehydrate();
-    useReputationStore.persist.rehydrate();
-    useMessageStore.persist.rehydrate();
-  }, []);
+    let active = true;
+    void questionService.getQuestions({ size: 100 }).then((payload) => {
+      const raw = Array.isArray(payload) ? payload : payload.content ?? [];
+      const questions = raw.map(normalizeBackendQuestion);
+      if (!active) return;
+      const own = questions.filter((item) => item.authorId === publicUser.id).slice(0, 5);
+      setRecentQuestions(own);
+      setRecentAnswers(questions.flatMap((question) => question.answers
+        .filter((answer) => answer.authorId === publicUser.id)
+        .map((answer) => ({ answer, question }))).slice(0, 5));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [publicUser.id]);
 
-  const mergedQuestions = useMemo(
-    () =>
-      questionStoreHydrated
-        ? mergeQuestionsWithSeed(persistedQuestions)
-        : mockQuestions,
-    [persistedQuestions, questionStoreHydrated],
-  );
-
-  const reputationOverride = reputationHydrated
-    ? useReputationStore.getState().userStates[publicUser.id]
-    : undefined;
-  const earnedBadges = reputationHydrated
-    ? useReputationStore.getState().getUserBadges(publicUser.id)
-    : [];
-  const publicStats = getPublicUserStats(publicUser, reputationOverride);
-  const publicBadges = getPublicUserBadges(
-    publicUser,
-    publicStats,
-    earnedBadges,
-  );
-  const achievements = getMockAchievementsByUserId(publicUser.id);
-  const recentQuestions = getRecentQuestionsForUser(publicUser, mergedQuestions, 5);
-  const recentAnswers = getRecentAnswersForUser(publicUser, mergedQuestions, 5);
+  const publicStats = {
+    reputation: publicUser.reputationPoints ?? 0,
+    questionsAsked: publicUser.questionsCount ?? 0,
+    answersGiven: publicUser.answersCount ?? 0,
+    acceptedAnswers: 0,
+    badgesEarned: publicUser.badgesCount ?? 0,
+  };
+  const publicBadges: Array<{ badge: MockBadge; earnedAt?: string }> = [];
+  const achievements: Array<{ id: string; title: string; type: string; issuedDate: string }> = [];
+  const skills = publicUser.skills ?? [];
+  const topics = publicUser.topics ?? [];
 
   async function handleMessageUser() {
     if (isSelf) {
@@ -163,29 +151,13 @@ export function PublicUserProfilePage({
       return;
     }
 
-    if (!messageHydrated) {
-      sileo.info({
-        title: "Messaging shortcut",
-        description: "Open Messages to start a conversation.",
-      });
-      return;
+    try {
+      await messageService.createConversation({ participantIds: [publicUser.id], isGroup: false });
+      sileo.success({ title: "Conversation opened", description: `You can now message ${publicUser.fullName}.` });
+      router.push("/messages");
+    } catch {
+      sileo.error({ title: "Unable to open conversation", description: "The messaging service could not create this conversation." });
     }
-
-    const conversation = ensureDirectConversation(currentUser.id, publicUser.id);
-
-    if (!conversation) {
-      sileo.info({
-        title: "Messaging shortcut",
-        description: "Open Messages to start a conversation.",
-      });
-      return;
-    }
-
-    sileo.success({
-      title: "Conversation opened",
-      description: `You can now message ${publicUser.fullName}.`,
-    });
-    router.push("/messages");
   }
 
   function handleFollowPlaceholder() {
@@ -558,13 +530,13 @@ export function PublicUserProfilePage({
             </h3>
 
             <div className="space-y-3">
-              {publicUser.skills.length > 0 && (
+              {skills.length > 0 && (
                 <div>
                   <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">
                     Skills
                   </p>
                   <div className="flex flex-wrap gap-1.5">
-                    {publicUser.skills.map((skill) => (
+                    {skills.map((skill) => (
                       <span
                         key={skill}
                         className="rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1 text-xs font-medium text-slate-800"
@@ -576,13 +548,13 @@ export function PublicUserProfilePage({
                 </div>
               )}
 
-              {publicUser.topics.length > 0 && (
+              {topics.length > 0 && (
                 <div>
                   <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2">
                     Topics
                   </p>
                   <div className="flex flex-wrap gap-1.5">
-                    {publicUser.topics.map((topic) => (
+                    {topics.map((topic) => (
                       <span
                         key={topic}
                         className="rounded-lg border border-primary/20 bg-primary/5 px-2.5 py-1 text-xs font-medium text-[#0B3F8C]"

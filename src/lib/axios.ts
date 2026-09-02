@@ -18,10 +18,24 @@ apiClient.interceptors.request.use(
     try {
       if (typeof window !== "undefined") {
         const session = await getSession();
-        // Check if token is present on session (e.g. session.accessToken or session.user.token)
-        const token =
+        // Prefer NextAuth, then fall back to the Spring JWT persisted by loginWithApi.
+        const sessionToken =
           (session as { accessToken?: string })?.accessToken ||
           (session?.user as { token?: string })?.token;
+        const cookieToken = document.cookie
+          .split(";")
+          .map((cookie) => cookie.trim())
+          .find((cookie) => cookie.startsWith("cortex_access_token="))
+          ?.split("=")
+          .slice(1)
+          .join("=");
+        const token =
+          sessionToken ||
+          (cookieToken ? decodeURIComponent(cookieToken) : null) ||
+          localStorage.getItem("cortex_access_token") ||
+          localStorage.getItem("cortex_auth_token") ||
+          localStorage.getItem("accessToken") ||
+          localStorage.getItem("token");
 
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;

@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { getNavigationByRole } from "@/config/navigation";
 import type { UserRole } from "@/types/auth";
 import { authService } from "@/services/auth.service";
-import { useMessageStore } from "@/store/use-message-store";
+import { messageService } from "@/services/message.service";
 import { useTranslation } from "@/providers/TranslationProvider";
 import { Button } from "@/components/ui/button";
 import {
@@ -58,12 +58,17 @@ export function Sidebar({
 }: SidebarProps) {
   const router = useRouter();
   const [logoutOpen, setLogoutOpen] = useState(false);
-  const hasHydrated = useMessageStore((state) => state.hasHydrated);
-  const getTotalUnreadCount = useMessageStore((state) => state.getTotalUnreadCount);
+  const [totalUnread, setTotalUnread] = useState(0);
+  const hasHydrated = true;
 
   useEffect(() => {
-    useMessageStore.persist.rehydrate();
-  }, []);
+    let active = true;
+    if (!userId) return;
+    void messageService.getConversations().then((conversations) => {
+      if (active) setTotalUnread(conversations.reduce((sum, conversation) => sum + (conversation.unreadCount ?? 0), 0));
+    }).catch(() => { if (active) setTotalUnread(0); });
+    return () => { active = false; };
+  }, [userId]);
 
   useEffect(() => {
     if (!mobileOpen) {
@@ -81,7 +86,6 @@ export function Sidebar({
   }, [mobileOpen, onCloseMobile]);
 
   const { dict } = useTranslation();
-  const totalUnread = userId ? getTotalUnreadCount(userId) : 0;
   const effectiveCollapsed = collapsed && !mobileOpen;
 
   const getSectionTitle = (title: string) => {

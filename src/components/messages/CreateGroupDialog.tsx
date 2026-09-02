@@ -17,7 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UserAvatar } from "@/components/users/UserAvatar";
-import { getMockUserById, type MockUser } from "@/lib/mock-users";
+import type { MockUser } from "@/lib/mock-users";
 import { cn } from "@/lib/utils";
 
 type CreateGroupDialogProps = {
@@ -188,7 +188,7 @@ export function CreateGroupDialog({
           <DialogHeader>
             <DialogTitle>Create group chat</DialogTitle>
             <DialogDescription>
-              Start a mock study group, choose a shared avatar, and add members without leaving the messages page.
+              Start a study group, choose a shared avatar, and add members without leaving the messages page.
             </DialogDescription>
           </DialogHeader>
 
@@ -360,7 +360,7 @@ export function CreateGroupDialog({
                         <span>{currentUser.fullName} (You)</span>
                       </div>
                       {selectedGroupMemberIds.map((memberId) => {
-                        const member = getMockUserById(memberId);
+                        const member = availableUsers.find((user) => user.id === memberId);
 
                         if (!member) {
                           return null;
@@ -420,7 +420,7 @@ export function CreateGroupDialog({
                         ))
                       ) : (
                         <div className="rounded-[20px] border border-dashed border-[#D7E4F5] bg-[#FBFDFF] px-4 py-4 text-sm leading-6 text-[#1F2937]/58">
-                          No mock users match this search.
+                          No community users match this search.
                         </div>
                       )}
                     </div>

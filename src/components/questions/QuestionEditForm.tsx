@@ -18,7 +18,6 @@ import {
 } from "@/components/ui/select";
 import { CortexMarkdownEditor } from "@/components/questions/CortexMarkdownEditor";
 import type { MockQuestion } from "@/lib/mock-questions";
-import { questionTopics } from "@/lib/mock-questions";
 import { questionService } from "@/services/question.service";
 
 type QuestionEditFormProps = {
@@ -35,6 +34,7 @@ export function QuestionEditForm({ question }: QuestionEditFormProps) {
   const [content, setContent] = useState(question.content);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [isSaving, setIsSaving] = useState(false);
+  const questionTopics = question.tags.length ? question.tags : [question.topic];
 
   const tagPreview = useMemo(
     () =>
@@ -56,10 +56,6 @@ export function QuestionEditForm({ question }: QuestionEditFormProps) {
       nextErrors.title = "Enter a question title.";
     }
 
-    if (!content.trim()) {
-      nextErrors.content = "Add a Markdown description for your question.";
-    }
-
     setErrors(nextErrors);
 
     if (Object.keys(nextErrors).length > 0) {
@@ -71,7 +67,7 @@ export function QuestionEditForm({ question }: QuestionEditFormProps) {
     try {
       await questionService.updateQuestion(question.id, {
         title: title.trim(),
-        content: content.trim(),
+        content: content.trim() || title.trim(),
         topic: topic.trim(),
         tags: tagPreview,
       });

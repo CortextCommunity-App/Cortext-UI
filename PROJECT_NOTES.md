@@ -4,6 +4,11 @@ Short working memory for Cortex Community. Keep this file concise and update it 
 
 ## Current Focus
 
+- **Live Events & Hackathons Module (this session):**
+  - Replaced the mocked `/events` calendar overview with API-backed responsive discovery cards, type tabs, search, attendee counts, optimistic registration/cancellation, and role-gated event creation.
+  - Added `CreateEventModal` with validation and authenticated multipart banner upload through the Spring Boot MinIO endpoint.
+  - The existing event detail, ticket, and QR check-in flows remain available while their data contract now supports banner URLs and registration state.
+
 **Primary Integration Directive:** All UI components MUST fetch and mutate live data via the Spring Boot REST API (`http://localhost:8080/api/v1`). Hardcoded mock data, mock arrays, and mock stores are strictly prohibited and are being systematically replaced with typed REST API services.
 
 - **Leaderboard & Profile Search Endpoints Fix (this session):**
@@ -608,8 +613,8 @@ After visual QA, continue with the Topics page MVP unless the user gives a diffe
 
 - Do not rebuild the project from scratch.
 - Do not change routes without explicit approval.
-- Do not connect Spring Boot or PostgreSQL yet.
-- Do not replace mock data.
+- All production UI data flows must use the Spring Boot REST API at `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8080/api/v1`).
+- Mock datasets are retained only as unused type/legacy references; they must not seed rendered UI state or replace failed API requests with fake data.
 - Do not replace Zustand.
 - Do not move Profile or Settings into the sidebar.
 - Do not add Student or Instructor dashboards.
@@ -619,4 +624,4 @@ After visual QA, continue with the Topics page MVP unless the user gives a diffe
 
 ## Last Updated
 
-2026-08-19
+2026-09-02

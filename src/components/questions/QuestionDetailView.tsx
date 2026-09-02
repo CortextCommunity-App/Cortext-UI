@@ -40,7 +40,11 @@ import {
 } from "@/components/ui/select";
 import { UserAvatar } from "@/components/users/UserAvatar";
 import type { MockAnswer, MockQuestion } from "@/lib/mock-questions";
-import { communityTips, questionTopics } from "@/lib/mock-questions";
+const communityTips = [
+  "Be clear and specific when describing the problem.",
+  "Share what you tried and include useful error details.",
+  "Keep replies respectful and focused on learning.",
+];
 import { MarkdownPreview } from "@/components/questions/MarkdownPreview";
 import { AnswerItem } from "@/components/questions/AnswerItem";
 import { useAuthStore } from "@/store/useAuthStore";
@@ -152,8 +156,7 @@ export function QuestionDetailView({ question }: QuestionDetailViewProps) {
   );
 
   const relatedTopics = useMemo(() => {
-    const topicSet = new Set<string>([question.topic, ...question.tags]);
-    return questionTopics.filter((topic) => topicSet.has(topic)).slice(0, 5);
+    return Array.from(new Set([question.topic, ...question.tags])).filter(Boolean).slice(0, 5);
   }, [question.tags, question.topic]);
 
   // Live Refresh handler

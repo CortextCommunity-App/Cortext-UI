@@ -4,23 +4,30 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { notFound, useParams } from "next/navigation";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { useParams, useRouter } from "next/navigation";
 import {
   ChevronLeft,
   Calendar,
   Clock,
   MapPin,
   User,
-  CheckCircle,
-  Download,
+  Users,
+  CheckCircle2,
+  Trash2,
+  Camera,
   Loader2,
+  Search,
+  UserCheck,
+  Ticket,
+  Sparkles,
+  AlertTriangle,
+  RefreshCw,
+  Phone,
+  Mail,
+  QrCode,
 } from "lucide-react";
-import { CalendarBlank, QrCode, Camera, Sparkle, UserCheck } from "@phosphor-icons/react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -30,639 +37,490 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { useEventStore } from "@/store/use-event-store";
-import { useReputationStore } from "@/store/use-reputation-store";
-import { useNotificationStore } from "@/store/use-notification-store";
+import { UserAvatar } from "@/components/users/UserAvatar";
 import { EventTicketModal } from "@/components/events/EventTicketModal";
-import { EventScannerDialog } from "@/components/events/EventScannerDialog";
+import { QrScanModal } from "@/components/events/QrScanModal";
+import {
+  eventService,
+  type RawBackendEvent,
+  type EventAttendee,
+} from "@/services/event.service";
+import { useAuthStore } from "@/store/useAuthStore";
+import { useEventStore } from "@/store/use-event-store";
+import { useEvent, useEventAttendees } from "@/hooks/use-events-swr";
 import { sileo } from "sileo";
 
-function getEventTypeBadgeClasses(eventType: string): string {
-  switch (eventType) {
-    case "Workshop":
-      return "bg-yellow-100 text-yellow-700 border border-yellow-200/60";
-    case "Tech Talk":
-      return "bg-purple-100 text-purple-700 border border-purple-200/60";
-    case "Seminar":
-      return "bg-green-100 text-green-700 border border-green-200/60";
-    default:
-      return "bg-blue-100 text-blue-700 border border-blue-200/60";
-  }
+function displayDate(value?: string) {
+  return value
+    ? new Date(value).toLocaleDateString([], {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })
+    : "Date to be announced";
 }
 
-function getDefaultOrganizer(eventType: string): string {
-  switch (eventType) {
-    case "Workshop":
-      return "Cortex Learning Team";
-    case "Tech Talk":
-      return "Cortex Speaker Series";
-    case "Seminar":
-      return "Cortex Academic Committee";
-    default:
-      return "Cortex Community";
-  }
+function displayTimeRange(start?: string, end?: string) {
+  if (!start) return "Time to be announced";
+  const startDate = new Date(start);
+  const startTime = isNaN(startDate.getTime())
+    ? ""
+    : startDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+  if (!end) return startTime;
+  const endDate = new Date(end);
+  const endTime = isNaN(endDate.getTime())
+    ? ""
+    : endDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+  return endTime ? `${startTime} - ${endTime}` : startTime;
 }
 
-function buildDescriptionParagraphs(title: string, eventType: string): string[] {
-  return [
-    `Join us for <strong>${title}</strong>, an exciting ${eventType} hosted by Cortex Community.`,
-    "This event is designed to bring students and instructors together to learn, collaborate, and grow. Whether you are a seasoned developer or just starting out, there is something here for everyone.",
-    "__list__",
-    "Spots are limited — RSVP today to secure your place!",
-  ];
+function displayTime(value?: string | null) {
+  if (!value) return "";
+  const d = new Date(value);
+  return isNaN(d.getTime())
+    ? ""
+    : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-const LIST_ITEMS = [
-  "Engaging sessions led by experienced practitioners",
-  "Hands-on activities and group challenges",
-  "Networking opportunities with peers and instructors",
-  "Q&A with speakers and community mentors",
-];
-
-type Attendee = {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  registrationDate: string;
-  status: string;
-  checkedIn?: boolean;
-  checkedInAt?: string;
-};
-
-const initialMockAttendees: Attendee[] = [
-  {
-    id: "student-1",
-    name: "Sok Dara",
-    email: "student@cortex.com",
-    phone: "+855 12 345 678",
-    registrationDate: "2026-08-20",
-    status: "Confirmed",
-    checkedIn: false,
-  },
-  {
-    id: "att-1",
-    name: "Sarah Connor",
-    email: "sarah.c@cortex.edu",
-    phone: "+1 (555) 234-5678",
-    registrationDate: "2026-08-20",
-    status: "Confirmed",
-    checkedIn: false,
-  },
-  {
-    id: "att-2",
-    name: "Alex Rivera",
-    email: "alex.r@cortex.edu",
-    phone: "+1 (555) 876-5432",
-    registrationDate: "2026-08-22",
-    status: "Confirmed",
-    checkedIn: true,
-    checkedInAt: "08:45 AM",
-  },
-  {
-    id: "att-3",
-    name: "David Kim",
-    email: "david.k@cortex.edu",
-    phone: "+1 (555) 345-6789",
-    registrationDate: "2026-08-24",
-    status: "Waitlisted",
-    checkedIn: false,
-  },
-  {
-    id: "att-4",
-    name: "Elena Rostova",
-    email: "elena.r@cortex.edu",
-    phone: "+1 (555) 987-6543",
-    registrationDate: "2026-08-25",
-    status: "Confirmed",
-    checkedIn: false,
-  },
-];
-
-const registrationSchema = z.object({
-  fullName: z.string().trim().min(2, "Full name must be at least 2 characters"),
-  email: z.string().trim().email("Please enter a valid email address"),
-  phone: z.string().trim().min(6, "Please enter a valid phone number"),
-});
-
-type RegistrationFormValues = z.infer<typeof registrationSchema>;
+function getEventTypeBadgeClasses(eventType?: string): string {
+  const type = (eventType || "WORKSHOP").toUpperCase();
+  if (type.includes("HACKATHON")) return "bg-blue-100 text-blue-700 border-blue-200/80";
+  if (type.includes("WORKSHOP")) return "bg-amber-100 text-amber-800 border-amber-200/80";
+  if (type.includes("SEMINAR")) return "bg-emerald-100 text-emerald-800 border-emerald-200/80";
+  return "bg-purple-100 text-purple-700 border-purple-200/80";
+}
 
 export default function EventDetailPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const eventId = params.id;
 
-  const events = useEventStore((state) => state.events);
-  const registerUserForEvent = useEventStore((state) => state.registerUserForEvent);
-  const checkInAttendeeStore = useEventStore((state) => state.checkInAttendee);
-  const hasHydrated = useEventStore((state) => state.hasHydrated);
+  const authUser = useAuthStore((state) => state.user);
+  const deleteEventFromStore = useEventStore((state) => state.deleteEvent);
 
-  const awardPoints = useReputationStore((state) => state.awardPoints);
-  const addNotification = useNotificationStore((state) => state.addNotification);
+  // Permissions
+  const userRole = (authUser?.role || "").toUpperCase();
+  const isAdmin = userRole === "ADMIN" || userRole === "ROLE_ADMIN" || userRole === "PLATFORM_ADMIN";
+  const isInstructor = userRole === "INSTRUCTOR" || userRole === "ROLE_INSTRUCTOR";
 
-  const [isDialogOpen, setIsDialogOpen] = React.useState(false);
+  // SWR-powered real-time data fetching with automatic cache revalidation
+  const {
+    event,
+    isLoading: loadingEvent,
+    mutate: mutateEvent,
+  } = useEvent(eventId);
+
+  const {
+    attendees,
+    isLoading: loadingAttendees,
+    mutate: mutateAttendees,
+  } = useEventAttendees(eventId, isAdmin);
+
+  const isRegistered = Boolean(event?.isRegistered ?? event?.isCurrentUserRegistered);
+  const isOrganizer = Boolean(
+    authUser?.id && event?.organizerId && String(authUser.id) === String(event.organizerId)
+  );
+  const canManage = isAdmin || isOrganizer;
+
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [isRegisterModalOpen, setIsRegisterModalOpen] = React.useState(false);
+  const [isRegistering, setIsRegistering] = React.useState(false);
+
+  // Registration Form State (Pre-filled from auth profile)
+  const [regFullName, setRegFullName] = React.useState("");
+  const [regEmail, setRegEmail] = React.useState("");
+  const [regPhone, setRegPhone] = React.useState("");
+
+  const [isDeleting, setIsDeleting] = React.useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
+
   const [isTicketModalOpen, setIsTicketModalOpen] = React.useState(false);
-  const [isScannerDialogOpen, setIsScannerDialogOpen] = React.useState(false);
-  const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const [isRegistered, setIsRegistered] = React.useState(false);
-  const [attendeeRoster, setAttendeeRoster] = React.useState<Attendee[]>(initialMockAttendees);
+  const [isScannerModalOpen, setIsScannerModalOpen] = React.useState(false);
+  const [checkingInId, setCheckingInId] = React.useState<string | null>(null);
 
-  const [currentUser, setCurrentUser] = React.useState<{
-    id?: string;
-    fullName?: string;
-    email?: string;
-    role?: string;
-  }>({
-    role: "student",
-  });
-
-  const form = useForm<RegistrationFormValues>({
-    resolver: zodResolver(registrationSchema),
-    defaultValues: {
-      fullName: "",
-      email: "",
-      phone: "",
-    },
-  });
-
+  // Pre-fill user profile fields
   React.useEffect(() => {
-    useEventStore.persist.rehydrate();
-    useReputationStore.persist.rehydrate();
-    useNotificationStore.persist.rehydrate();
-  }, []);
-
-  React.useEffect(() => {
-    async function loadSession() {
-      try {
-        const res = await fetch("/api/auth/session");
-        if (res.ok) {
-          const data = await res.json();
-          if (data?.user) {
-            const userFullName = data.user.name || data.user.fullName || "";
-            const userEmail = data.user.email || "";
-            const userRole = data.user.role || "student";
-
-            setCurrentUser({
-              id: data.user.id,
-              fullName: userFullName,
-              email: userEmail,
-              role: userRole,
-            });
-
-            form.reset({
-              fullName: userFullName,
-              email: userEmail,
-              phone: "",
-            });
-          }
-        }
-      } catch (e) {
-        console.error("Failed to load session:", e);
-      }
+    if (authUser) {
+      const fullName =
+        `${authUser.firstName || ""} ${authUser.lastName || ""}`.trim() || authUser.username || "";
+      setRegFullName(fullName);
+      setRegEmail(authUser.email || "");
     }
-    loadSession();
-  }, [form]);
+  }, [authUser]);
 
-  function onRegisterSubmit(values: RegistrationFormValues) {
-    setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
-      setIsRegistered(true);
-      setIsDialogOpen(false);
-      const userId = currentUser.id || `student-${Date.now().toString(36)}`;
-      registerUserForEvent(eventId, userId);
+  // Find current user's registration data for the ticket modal
+  const myAttendeeRecord = React.useMemo(() => {
+    if (!authUser?.id) return null;
+    return (
+      attendees.find((a) => String(a.userId) === String(authUser.id)) || {
+        userId: authUser.id,
+        fullName:
+          `${authUser.firstName || ""} ${authUser.lastName || ""}`.trim() || authUser.username,
+        email: authUser.email,
+        ticketCode: `CTX-EVT-${String(eventId).toUpperCase().slice(-5)}`,
+      }
+    );
+  }, [attendees, authUser, eventId]);
 
-      // Add to attendee roster
-      const newAttendee: Attendee = {
-        id: userId,
-        name: values.fullName,
-        email: values.email,
-        phone: values.phone,
-        registrationDate: new Date().toISOString().split("T")[0],
-        status: "Confirmed",
-        checkedIn: false,
-      };
+  // Attendance stats
+  const checkedInCount = React.useMemo(
+    () => attendees.filter((a) => a.checkedIn).length,
+    [attendees]
+  );
+  const checkInRate = React.useMemo(
+    () => (attendees.length > 0 ? Math.round((checkedInCount / attendees.length) * 100) : 0),
+    [attendees, checkedInCount]
+  );
 
-      setAttendeeRoster((prev) => [newAttendee, ...prev]);
-
-      sileo.success({
-        title: "Registration Successful!",
-        description: "Your digital pass has been generated. Click 'View My Ticket & QR Pass' to open it.",
-      });
-
-      // Automatically open ticket
-      setIsTicketModalOpen(true);
-    }, 600);
-  }
-
-  function handleCheckInAttendee(attendeeId: string) {
-    checkInAttendeeStore(eventId, attendeeId);
-    setAttendeeRoster((prev) =>
-      prev.map((att) =>
-        att.id === attendeeId
-          ? {
-              ...att,
-              checkedIn: true,
-              checkedInAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-            }
-          : att
+  // Filtered attendees
+  const visibleAttendees = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return attendees;
+    return attendees.filter((a) =>
+      [a.fullName, a.email, a.ticketCode, a.username, a.role].some((v) =>
+        v?.toLowerCase().includes(q)
       )
     );
+  }, [attendees, searchQuery]);
+
+  // Confirm Registration Submission
+  async function handleConfirmRegistration(e: React.FormEvent) {
+    e.preventDefault();
+    if (!eventId) return;
+
+    if (!regFullName.trim()) {
+      sileo.warning({ title: "Name Required", description: "Please enter your full name." });
+      return;
+    }
+    if (!regEmail.trim()) {
+      sileo.warning({ title: "Email Required", description: "Please enter your email address." });
+      return;
+    }
+
+    setIsRegistering(true);
+    try {
+      await eventService.registerForEvent(eventId, {
+        fullName: regFullName.trim(),
+        email: regEmail.trim(),
+        phone: regPhone.trim() || "+855 12 345 678",
+      });
+
+      await mutateAttendees();
+      await mutateEvent();
+      setIsRegisterModalOpen(false);
+
+      sileo.success({
+        title: "Registration Confirmed!",
+        description: "Your QR ticket has been sent to your email.",
+      });
+    } catch (error) {
+      sileo.error({
+        title: "Registration Failed",
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
+    } finally {
+      setIsRegistering(false);
+    }
   }
 
-  function handleManualCheckInFromTable(attendee: Attendee) {
-    if (attendee.checkedIn) return;
-    handleCheckInAttendee(attendee.id);
+  // Delete event (Admin / Instructor / Organizer)
+  async function handleDeleteEvent() {
+    if (!eventId) return;
+    setIsDeleting(true);
+    try {
+      await eventService.deleteEvent(eventId);
+      sileo.success({
+        title: "Event Deleted",
+        description: "The event has been permanently removed.",
+      });
+      setIsDeleteDialogOpen(false);
+      router.push("/events");
+    } catch (err: unknown) {
+      console.error("Delete Event Error:", err);
+      const apiError = err as {
+        response?: { status?: number; data?: { message?: string } };
+        status?: number;
+        message?: string;
+      };
+      const statusCode = apiError?.response?.status || apiError?.status;
 
-    // Award +20 points
-    awardPoints(attendee.id, 20, `Attended event: ${event?.title ?? "Cortex Event"}`, `/events/${eventId}`);
-    addNotification({
-      userId: attendee.id,
-      type: "system",
-      title: "Event Check-In Confirmed",
-      description: `You earned 20 reputation points for attending ${event?.title}!`,
-      targetUrl: `/events/${eventId}`,
-    });
+      // A server-confirmed 404 means the resource is already gone.
+      if (statusCode === 404) {
+        sileo.success({
+          title: "Event Removed",
+          description: "The event has been removed.",
+        });
+        setIsDeleteDialogOpen(false);
+        router.push("/events");
+        return;
+      }
 
-    sileo.success({
-      title: "Attendee Checked In (+20 pts)",
-      description: `${attendee.name} marked as present. Reputation score updated.`,
-    });
+      const errorMsg =
+        apiError?.response?.data?.message ||
+        apiError?.message ||
+        "Delete Failed: Unable to remove event.";
+      sileo.error({
+        title: "Delete Failed",
+        description: errorMsg,
+      });
+    } finally {
+      setIsDeleting(false);
+    }
   }
 
-  function handleExportCSV() {
-    sileo.success({
-      title: "Export Completed",
-      description: "Attendee roster CSV has been exported successfully.",
-    });
+  // Manual Check-in
+  async function handleManualCheckIn(attendee: EventAttendee) {
+    if (!eventId) return;
+    setCheckingInId(attendee.userId);
+    try {
+      await eventService.checkInEventAttendee(eventId, {
+        userId: attendee.userId,
+        ticketCode: attendee.ticketCode,
+      });
+      await mutateAttendees();
+      sileo.success({
+        title: "Attendee Checked In",
+        description: `${attendee.fullName} has been verified and awarded +20 reputation points.`,
+      });
+    } catch (error) {
+      sileo.error({
+        title: "Check-in Failed",
+        description: error instanceof Error ? error.message : "Could not verify attendance.",
+      });
+    } finally {
+      setCheckingInId(null);
+    }
   }
 
-  if (!hasHydrated) {
+  // Webcam QR Scan Success Callback
+  async function handleScannerSuccess(ticketCode?: string, userId?: string) {
+    await mutateAttendees();
+  }
+
+  if (loadingEvent) {
     return (
-      <div className="flex h-96 w-full items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#0B3F8C] border-t-transparent" />
-          <p className="text-sm font-medium text-[#082B63]">Loading event...</p>
-        </div>
+      <div className="flex h-96 w-full flex-col items-center justify-center space-y-3">
+        <Loader2 className="h-8 w-8 animate-spin text-[#0B3F8C]" />
+        <p className="text-sm font-medium text-slate-500">Loading event details...</p>
       </div>
     );
   }
 
-  const event = events.find((e) => e.id === eventId);
-
   if (!event) {
-    notFound();
+    return (
+      <div className="mx-auto max-w-2xl py-20 text-center space-y-4">
+        <AlertTriangle className="mx-auto h-12 w-12 text-amber-500" />
+        <h2 className="text-2xl font-bold text-[#082B63]">Event Not Found</h2>
+        <p className="text-sm text-slate-600">The event you are looking for does not exist or has been removed.</p>
+        <Button asChild className="rounded-xl bg-[#0B3F8C] font-semibold text-white">
+          <Link href="/events">
+            <ChevronLeft className="h-4 w-4 mr-1" />
+            Back to Events
+          </Link>
+        </Button>
+      </div>
+    );
   }
 
-  const badgeClasses = getEventTypeBadgeClasses(event.eventType);
-  const organizer = getDefaultOrganizer(event.eventType);
-  const paragraphs = buildDescriptionParagraphs(event.title, event.eventType);
-
-  const formattedDate = new Date(event.startDatetime).toLocaleDateString([], {
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-
-  const formattedTime = new Date(event.startDatetime).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
-  const formattedEndTime = event.endDatetime
-    ? new Date(event.endDatetime).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : null;
-
-  // Strict Manager Role check (Admin or Event Organizer)
-  const isManager =
-    currentUser.role?.toUpperCase() === "ADMIN" ||
-    currentUser.role === "ADMIN" ||
-    currentUser.role === "admin" ||
-    (Boolean(currentUser.id) && currentUser.id === event.organizerId) ||
-    currentUser.role?.toUpperCase() === "INSTRUCTOR";
-
-  // Strict User Registration check
-  const isUserRegistered =
-    isRegistered || (currentUser.id ? Boolean(event.attendeeIds?.includes(currentUser.id)) : false);
+  const banner =
+    event?.bannerUrl ||
+    event?.coverImageUrl ||
+    (event as unknown as Record<string, string>)?.banner_url ||
+    (event as unknown as Record<string, string>)?.cover_image_url ||
+    (event as unknown as Record<string, string>)?.imageUrl ||
+    (event as unknown as Record<string, string>)?.image;
 
   return (
-    <div className="w-full max-w-none min-w-0 px-4 sm:px-5 lg:px-6 py-4 sm:py-5">
-      {/* Back Link */}
-      <Link
-        href="/events"
-        className="mb-6 inline-flex items-center gap-1 text-sm font-semibold text-[#0B3F8C] hover:text-[#082B63] transition-colors"
-      >
-        <ChevronLeft className="h-4 w-4" />
-        Back to Events
-      </Link>
+    <div className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6">
+      {/* Top Header: Back Navigation & Admin Delete Action */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Button
+          asChild
+          variant="ghost"
+          size="sm"
+          className="text-slate-600 hover:text-[#082B63] hover:bg-slate-100 rounded-xl"
+        >
+          <Link href="/events">
+            <ChevronLeft className="h-4 w-4 mr-1" />
+            Back to Events
+          </Link>
+        </Button>
 
-      {/* Hero Banner */}
-      <div className="relative mb-8 w-full h-64 md:h-80 rounded-2xl overflow-hidden shadow-sm">
-        {event.coverImageUrl ? (
-          <img
-            src={event.coverImageUrl}
-            alt={event.title}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        ) : (
-          <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-muted flex items-center justify-center">
-            <CalendarBlank size={64} className="text-[#0B3F8C]/30" />
-          </div>
+        {/* Delete Event Button (Strictly Admin Only) */}
+        {isAdmin && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setIsDeleteDialogOpen(true)}
+            className="rounded-xl border-red-200 bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-700 font-semibold text-xs h-9 px-3.5 shadow-xs cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5 mr-1.5" />
+            Delete Event
+          </Button>
         )}
-        {/* Scrim */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-transparent" />
-        {/* Event Type Badge */}
-        <div className="absolute bottom-4 left-4">
-          <Badge className={`rounded-full px-3.5 py-1 text-xs font-bold shadow-sm ${badgeClasses}`}>
-            {event.eventType}
-          </Badge>
-        </div>
       </div>
 
-      {/* Two-Column Layout */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-        {/* Left Column */}
-        <div className="md:col-span-2 min-w-0">
-          <h1 className="text-3xl font-bold mb-4 text-[#082B63] leading-snug">
-            {event.title}
-          </h1>
-          <Separator className="mb-6" />
-          <section>
-            <h2 className="text-base font-semibold text-[#082B63] mb-3 uppercase tracking-wider">
-              About this Event
-            </h2>
-            <div className="space-y-3 text-sm leading-relaxed text-[#1F2937]/80">
-              {event.description ? (
-                /* Render user-authored description — split on blank lines */
-                event.description.split("\n\n").map((para, i) => (
-                  <p key={i} className="whitespace-pre-line">
-                    {para}
-                  </p>
-                ))
-              ) : (
-                /* Fallback static content for seed events without a description */
-                paragraphs.map((para, i) => {
-                  if (para === "__list__") {
-                    return (
-                      <div key={i}>
-                        <p className="mb-1 font-semibold text-[#082B63]">What to expect:</p>
-                        <ul className="list-disc list-inside space-y-1 pl-1">
-                          {LIST_ITEMS.map((item, j) => (
-                            <li key={j}>{item}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    );
-                  }
-                  return <p key={i} dangerouslySetInnerHTML={{ __html: para }} />;
-                })
-              )}
+      {/* Main Grid: Left Hero & Content | Right Event Details Card */}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+        {/* Left Column (2 Cols): Wide Banner + About This Event */}
+        <div className="space-y-6 lg:col-span-2">
+          {/* Wide Banner Image Header */}
+          <div className="relative h-64 sm:h-80 w-full overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-br from-[#082B63] to-[#2B6CB0] shadow-sm">
+            {banner ? (
+              <img
+                src={banner}
+                alt={event.title || "Event Banner"}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center">
+                <Calendar className="h-20 w-20 text-white/30" />
+              </div>
+            )}
+            <span
+              className={`absolute left-4 top-4 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider backdrop-blur border shadow-xs ${getEventTypeBadgeClasses(
+                event.eventType
+              )}`}
+            >
+              {(event.eventType || "WORKSHOP").replaceAll("_", " ")}
+            </span>
+          </div>
+
+          {/* Event Title & Description */}
+          <div className="space-y-4 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs sm:p-8">
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#082B63]">
+              {event.title}
+            </h1>
+
+            <div className="space-y-2 pt-2 border-t border-slate-100">
+              <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-slate-400">
+                ABOUT THIS EVENT
+              </h3>
+              <div className="prose max-w-none text-sm leading-relaxed text-slate-700 whitespace-pre-wrap">
+                {event.description ||
+                  "Join us for this exciting session hosted by Cortex Community. Meet peers, learn modern technology stacks, and collaborate on hands-on challenges."}
+              </div>
             </div>
-          </section>
+          </div>
         </div>
 
-        {/* Right Column — Sticky Sidebar */}
-        <div className="md:col-span-1">
-          <Card className="sticky top-6 rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-xl shadow-sm">
-            <CardContent className="p-6 space-y-5">
+        {/* Right Column (1 Col): EVENT DETAILS Card */}
+        <div className="space-y-6 lg:col-span-1">
+          <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden">
+            <div className="bg-slate-50/80 px-6 py-4 border-b border-slate-100">
               <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-slate-500">
-                Event Logistics
+                EVENT DETAILS
               </h3>
-
+            </div>
+            <CardContent className="p-6 space-y-5">
+              {/* Date */}
               <div className="flex items-start gap-3">
                 <Calendar className="mt-0.5 h-5 w-5 shrink-0 text-[#0B3F8C]" />
                 <div>
-                  <p className="text-xs font-semibold text-[#082B63]">Date</p>
-                  <p className="text-sm text-[#1F2937]/80 mt-0.5">{formattedDate}</p>
+                  <p className="text-xs font-semibold text-slate-500">Date</p>
+                  <p className="text-sm font-bold text-slate-800 mt-0.5">
+                    {displayDate(
+                      event.startDatetime ||
+                        event.startDate ||
+                        (event as unknown as Record<string, string>)?.start_datetime
+                    )}
+                  </p>
                 </div>
               </div>
 
+              {/* Time */}
               <div className="flex items-start gap-3">
                 <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[#0B3F8C]" />
                 <div>
-                  <p className="text-xs font-semibold text-[#082B63]">Time</p>
-                  <p className="text-sm text-[#1F2937]/80 mt-0.5">
-                    {formattedEndTime
-                      ? `${formattedTime} – ${formattedEndTime}`
-                      : formattedTime}
+                  <p className="text-xs font-semibold text-slate-500">Time</p>
+                  <p className="text-sm font-bold text-slate-800 mt-0.5">
+                    {displayTimeRange(
+                      event.startDatetime ||
+                        event.startDate ||
+                        (event as unknown as Record<string, string>)?.start_datetime,
+                      event.endDatetime ||
+                        event.endDate ||
+                        (event as unknown as Record<string, string>)?.end_datetime
+                    )}
                   </p>
                 </div>
               </div>
 
+              {/* Location */}
               <div className="flex items-start gap-3">
-                <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-[#FF6500]" />
+                <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-[#F58220]" />
                 <div>
-                  <p className="text-xs font-semibold text-[#082B63]">Location</p>
-                  <p className="text-sm text-[#1F2937]/80 mt-0.5">
-                    {event.location ?? "To be announced"}
+                  <p className="text-xs font-semibold text-slate-500">Location</p>
+                  <p className="text-sm font-bold text-slate-800 mt-0.5">
+                    {event.location || "Online / Phnom Penh"}
                   </p>
                 </div>
               </div>
 
+              {/* Organizer */}
               <div className="flex items-start gap-3">
-                <User className="mt-0.5 h-5 w-5 shrink-0 text-[#1E73BE]" />
+                <User className="mt-0.5 h-5 w-5 shrink-0 text-[#0B3F8C]" />
                 <div>
-                  <p className="text-xs font-semibold text-[#082B63]">Organizer</p>
-                  <p className="text-sm text-[#1F2937]/80 mt-0.5">{organizer}</p>
+                  <p className="text-xs font-semibold text-slate-500">Organizer</p>
+                  <p className="text-sm font-bold text-slate-800 mt-0.5">
+                    {event.organizer?.name || "Cortex Community"}
+                  </p>
                 </div>
               </div>
 
               <Separator />
 
-              {/* Strict Button Visibility Matrix */}
+              {/* Registration / Ticket Actions */}
               <div className="space-y-3 pt-1">
-                {/* 1. Admin / Organizer Scanner Button */}
-                {isManager && (
-                  <div className="space-y-3">
-                    <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 text-center">
-                      <p className="text-xs font-semibold text-[#0B3F8C]">You are managing this event</p>
-                      <p className="mt-0.5 text-[11px] text-[#1F2937]/70">Admin / Organizer privileges active</p>
-                    </div>
-
-                    <Button
-                      type="button"
-                      onClick={() => setIsScannerDialogOpen(true)}
-                      className="w-full h-11 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-semibold text-xs tracking-wide shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <QrCode size={18} weight="bold" />
-                      <span>Scan Attendee QR</span>
-                    </Button>
-
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        const roster = document.getElementById("attendee-roster");
-                        roster?.scrollIntoView({ behavior: "smooth" });
-                      }}
-                      className="w-full h-10 rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 font-mono text-xs"
-                    >
-                      View Attendee Roster
-                    </Button>
-                  </div>
+                {isRegistered ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="w-full py-3 px-4 rounded-xl font-semibold text-sm bg-emerald-600/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 flex items-center justify-center gap-2 cursor-not-allowed select-none"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    Registered ✓
+                  </button>
+                ) : (
+                  <Button
+                    type="button"
+                    onClick={() => setIsRegisterModalOpen(true)}
+                    className="w-full h-11 rounded-xl bg-[#0B3F8C] hover:bg-[#082B63] font-bold text-white shadow-xs cursor-pointer"
+                  >
+                    <Sparkles className="h-4 w-4 mr-2 text-amber-300" />
+                    Register Event
+                  </Button>
                 )}
 
-                {/* 2. Registered Student / User Ticket Button */}
-                {!isManager && isUserRegistered && (
-                  <div className="space-y-3">
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-3.5 text-center">
-                      <div className="flex items-center justify-center gap-1.5 text-emerald-700 font-semibold text-xs">
-                        <CheckCircle className="w-4 h-4" />
-                        <span>Registration Confirmed</span>
-                      </div>
-                      <p className="mt-1 text-[11px] text-emerald-600">
-                        Your digital pass is ready for check-in.
-                      </p>
-                    </div>
-
-                    <Button
-                      type="button"
-                      onClick={() => setIsTicketModalOpen(true)}
-                      className="w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs tracking-wide shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <QrCode size={18} weight="bold" className="text-orange-400" />
-                      <span>View My Ticket & QR Pass</span>
-                    </Button>
-                  </div>
+                {/* Scan QR for Attendance Button (Students & Instructors) */}
+                {!isAdmin && isRegistered && (
+                  <button
+                    type="button"
+                    onClick={() => setIsScannerModalOpen(true)}
+                    className="w-full mt-3 py-2.5 px-4 rounded-xl font-medium text-sm bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 flex items-center justify-center gap-2 transition-colors shadow-xs cursor-pointer"
+                  >
+                    <QrCode className="w-4 h-4 text-emerald-400" />
+                    Scan QR for Attendance
+                  </button>
                 )}
 
-                {/* 3. Unregistered User RSVP Button */}
-                {!isManager && !isUserRegistered && (
-                  <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                    <DialogTrigger asChild>
-                      <Button
-                        size="lg"
-                        className="w-full h-11 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold text-xs tracking-wide shadow-sm hover:shadow transition-all cursor-pointer"
-                      >
-                        Register for Event
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-[480px] rounded-3xl p-6">
-                      <DialogHeader>
-                        <DialogTitle className="text-lg font-bold text-[#082B63]">
-                          Register for Event
-                        </DialogTitle>
-                        <DialogDescription className="text-xs text-slate-500">
-                          Fill out your details to secure your spot for &quot;{event.title}&quot;.
-                        </DialogDescription>
-                      </DialogHeader>
-
-                      <Form {...form}>
-                        <form
-                          onSubmit={form.handleSubmit(onRegisterSubmit)}
-                          className="space-y-4 pt-2"
-                        >
-                          <FormField
-                            control={form.control}
-                            name="fullName"
-                            render={({ field }) => (
-                              <FormItem className="space-y-1.5">
-                                <FormLabel className="text-xs font-semibold text-[#082B63]">
-                                  Full Name
-                                </FormLabel>
-                                <FormControl>
-                                  <Input
-                                    placeholder="e.g. Sok Dara"
-                                    className="h-10 rounded-xl border-slate-200 bg-white px-3 text-xs focus-visible:ring-orange-500"
-                                    {...field}
-                                  />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-
-                          <FormField
-                            control={form.control}
-                            name="email"
-                            render={({ field }) => (
-                              <FormItem className="space-y-1.5">
-                                <FormLabel className="text-xs font-semibold text-[#082B63]">
-                                  Email Address
-                                </FormLabel>
-                                <FormControl>
-                                  <Input
-                                    type="email"
-                                    placeholder="e.g. student@cortex.com"
-                                    className="h-10 rounded-xl border-slate-200 bg-white px-3 text-xs focus-visible:ring-orange-500"
-                                    {...field}
-                                  />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-
-                          <FormField
-                            control={form.control}
-                            name="phone"
-                            render={({ field }) => (
-                              <FormItem className="space-y-1.5">
-                                <FormLabel className="text-xs font-semibold text-[#082B63]">
-                                  Phone Number
-                                </FormLabel>
-                                <FormControl>
-                                  <Input
-                                    type="tel"
-                                    placeholder="e.g. +855 12 345 678"
-                                    className="h-10 rounded-xl border-slate-200 bg-white px-3 text-xs focus-visible:ring-orange-500"
-                                    {...field}
-                                  />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-
-                          <DialogFooter className="mt-6 gap-2 border-t-0 p-0 sm:justify-end">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              onClick={() => setIsDialogOpen(false)}
-                              className="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 text-xs"
-                            >
-                              Cancel
-                            </Button>
-                            <Button
-                              type="submit"
-                              disabled={isSubmitting}
-                              className="rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold text-xs"
-                            >
-                              {isSubmitting ? (
-                                <>
-                                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                  Registering...
-                                </>
-                              ) : (
-                                "Confirm Registration"
-                              )}
-                            </Button>
-                          </DialogFooter>
-                        </form>
-                      </Form>
-                    </DialogContent>
-                  </Dialog>
+                {/* Manager Delete Action (Admin Only) */}
+                {isAdmin && (
+                  <div className="pt-2 border-t border-slate-100">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setIsDeleteDialogOpen(true)}
+                      className="w-full h-9 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5 mr-1.5" />
+                      Delete This Event
+                    </Button>
+                  </div>
                 )}
               </div>
             </CardContent>
@@ -670,130 +528,325 @@ export default function EventDetailPage() {
         </div>
       </div>
 
-      {/* Admin / Organizer Attendee Management View */}
-      {isManager && (
-        <div id="attendee-roster" className="mt-12 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
+      {/* Admin Attendance Roster Table (Strictly ADMIN Only) */}
+      {isAdmin && (
+        <section className="space-y-4 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs sm:p-8">
+          {/* Header */}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-5">
             <div>
-              <div className="flex items-center gap-2.5">
-                <h2 className="text-xl font-bold text-[#082B63]">Manage Attendees</h2>
-                <Badge variant="secondary" className="font-semibold text-xs text-[#0B3F8C] bg-[#EAF2FF]">
-                  {attendeeRoster.length} Registered
-                </Badge>
-                <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200/60 font-mono text-xs">
-                  {attendeeRoster.filter((a) => a.checkedIn).length} Checked In (+20 pts)
-                </Badge>
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-[#0B3F8C] border border-blue-100">
+                  <UserCheck className="h-3.5 w-3.5" />
+                  Staff Attendance Tracking
+                </span>
+                <span className="text-xs font-semibold text-slate-500">
+                  {checkedInCount} of {attendees.length} Checked In ({checkInRate}%)
+                </span>
               </div>
-              <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-                Admin view of all registered participants. Use the Camera Scanner or manual buttons to check in attendees.
-              </p>
+              <h2 className="mt-1 text-xl font-bold text-[#082B63]">
+                Attendee Roster &amp; Live Check-In
+              </h2>
             </div>
+
+            {/* Webcam Scanner & Refresh Action Buttons */}
             <div className="flex items-center gap-2">
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setIsScannerDialogOpen(true)}
-                className="h-9 gap-1.5 text-xs font-semibold text-[#0B3F8C] border-blue-200 bg-blue-50/50 hover:bg-blue-100"
+                onClick={() => void mutateAttendees()}
+                disabled={loadingAttendees}
+                className="h-10 rounded-xl border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                <Camera size={15} />
-                Open QR Scanner
+                <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loadingAttendees ? "animate-spin" : ""}`} />
+                Refresh
               </Button>
+
               <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleExportCSV}
-                className="h-9 gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted"
+                type="button"
+                onClick={() => setIsScannerModalOpen(true)}
+                className="h-10 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-bold text-xs shadow-xs"
               >
-                <Download className="h-4 w-4" />
-                Export CSV
+                <Camera className="h-4 w-4 mr-1.5" />
+                Scan Attendee QR
               </Button>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-xs">
-            <Table>
-              <TableHeader className="bg-slate-50">
-                <TableRow>
-                  <TableHead className="font-semibold text-[#082B63]">Name</TableHead>
-                  <TableHead className="font-semibold text-[#082B63]">Email</TableHead>
-                  <TableHead className="font-semibold text-[#082B63]">Phone</TableHead>
-                  <TableHead className="font-semibold text-[#082B63]">Registration Date</TableHead>
-                  <TableHead className="font-semibold text-[#082B63]">Check-In Status</TableHead>
-                  <TableHead className="font-semibold text-[#082B63] text-right">Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {attendeeRoster.map((attendee) => (
-                  <TableRow key={attendee.id}>
-                    <TableCell className="font-medium text-[#082B63]">
-                      {attendee.name}
-                    </TableCell>
-                    <TableCell className="text-slate-600 font-mono text-xs">{attendee.email}</TableCell>
-                    <TableCell className="text-slate-600 font-mono text-xs">{attendee.phone}</TableCell>
-                    <TableCell className="text-slate-600 font-mono text-xs">{attendee.registrationDate}</TableCell>
-                    <TableCell>
-                      {attendee.checkedIn ? (
-                        <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
-                          <CheckCircle className="w-3.5 h-3.5" />
-                          Checked In {attendee.checkedInAt ? `(${attendee.checkedInAt})` : ""}
-                        </span>
-                      ) : (
-                        <Badge
-                          className={
-                            attendee.status === "Confirmed"
-                              ? "bg-blue-50 text-blue-700 border border-blue-200/60 font-medium hover:bg-blue-50"
-                              : "bg-amber-50 text-amber-700 border border-amber-200/60 font-medium hover:bg-amber-50"
-                          }
-                        >
-                          {attendee.status}
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {attendee.checkedIn ? (
-                        <span className="text-xs font-mono text-emerald-600 font-semibold inline-flex items-center gap-1">
-                          <UserCheck size={14} /> +20 pts
-                        </span>
-                      ) : (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleManualCheckInFromTable(attendee)}
-                          className="h-7 px-2.5 rounded-lg text-xs font-mono text-orange-600 hover:bg-orange-50 border-orange-200/70 cursor-pointer"
-                        >
-                          <Sparkle size={13} className="mr-1" />
-                          Check In
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+          {/* Search Filter Bar */}
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search registered attendees by name, email, role, or ticket code..."
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-4 text-sm outline-none transition focus:border-[#0B3F8C] focus:bg-white focus:ring-2 focus:ring-[#0B3F8C]/10"
+            />
           </div>
-        </div>
+
+          {/* Attendees Table */}
+          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+            <div className="max-h-[420px] overflow-y-auto">
+              <table className="w-full min-w-[760px] text-left text-sm">
+                <thead className="sticky top-0 z-10 bg-slate-100/90 backdrop-blur text-xs font-bold uppercase tracking-wider text-slate-600 border-b border-slate-200">
+                  <tr>
+                    <th className="px-4 py-3">Attendee</th>
+                    <th className="px-4 py-3">Email</th>
+                    <th className="px-4 py-3">Ticket Code</th>
+                    <th className="px-4 py-3">Registered Time</th>
+                    <th className="px-4 py-3">Check-in Status</th>
+                    <th className="px-4 py-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700">
+                  {loadingAttendees ? (
+                    <tr>
+                      <td colSpan={6} className="py-16 text-center text-slate-500">
+                        <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#0B3F8C]" />
+                        <p className="mt-2 text-xs font-medium">Loading attendee roster...</p>
+                      </td>
+                    </tr>
+                  ) : visibleAttendees.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-16 text-center text-slate-500">
+                        <Users className="mx-auto h-8 w-8 text-slate-300" />
+                        <p className="mt-2 text-sm font-semibold text-slate-700">No attendees found</p>
+                        <p className="text-xs text-slate-500">
+                          {searchQuery
+                            ? "No attendees match your search query."
+                            : "No registrations for this event yet."}
+                        </p>
+                      </td>
+                    </tr>
+                  ) : (
+                    visibleAttendees.map((attendee) => {
+                      const isRowLoading = checkingInId === attendee.userId;
+
+                      return (
+                        <tr
+                          key={attendee.registrationId || attendee.userId}
+                          className="transition-colors hover:bg-slate-50/80"
+                        >
+                          {/* Attendee Info */}
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-3">
+                              <UserAvatar
+                                name={attendee.fullName}
+                                imageUrl={attendee.avatarUrl}
+                                size="sm"
+                                className="h-8 w-8 ring-1 ring-slate-200 shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <p className="font-semibold text-slate-900 truncate">
+                                  {attendee.fullName}
+                                </p>
+                                <span className="inline-block rounded bg-slate-100 px-1.5 py-0.2 text-[10px] font-medium text-slate-600">
+                                  {attendee.role || "STUDENT"}
+                                </span>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Email */}
+                          <td className="px-4 py-3 text-xs text-slate-600 truncate max-w-[180px]">
+                            {attendee.email}
+                          </td>
+
+                          {/* Ticket Code */}
+                          <td className="px-4 py-3">
+                            <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#082B63] bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                              <Ticket className="h-3 w-3 text-[#0B3F8C]" />
+                              {attendee.ticketCode || "—"}
+                            </span>
+                          </td>
+
+                          {/* Registered Time */}
+                          <td className="px-4 py-3 text-xs text-slate-500">
+                            {displayDate(attendee.registeredAt)}
+                          </td>
+
+                          {/* Check-in Status */}
+                          <td className="px-4 py-3">
+                            {attendee.checkedIn ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200/70 shadow-2xs">
+                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                                Checked In
+                                {attendee.checkedInAt && (
+                                  <span className="text-[10px] font-normal text-emerald-600/90">
+                                    ({displayTime(attendee.checkedInAt)})
+                                  </span>
+                                )}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 border border-amber-200/70">
+                                <Clock className="h-3 w-3 text-amber-500" />
+                                Pending
+                              </span>
+                            )}
+                          </td>
+
+                          {/* Action */}
+                          <td className="px-4 py-3 text-right">
+                            {attendee.checkedIn ? (
+                              <span className="inline-flex items-center text-xs font-semibold text-emerald-600">
+                                <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                                Complete
+                              </span>
+                            ) : (
+                              <Button
+                                size="sm"
+                                onClick={() => void handleManualCheckIn(attendee)}
+                                disabled={isRowLoading}
+                                className="h-7 rounded-lg bg-[#0B3F8C] px-2.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#082B63]"
+                              >
+                                {isRowLoading ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <UserCheck className="h-3.5 w-3.5 mr-1" />
+                                )}
+                                Check In
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
       )}
 
-      {/* QR Ticket Modal for Registered Users */}
-      <EventTicketModal
-        isOpen={isTicketModalOpen}
-        onOpenChange={setIsTicketModalOpen}
-        event={event}
-        attendee={{
-          id: currentUser.id || "student-1",
-          fullName: currentUser.fullName || form.getValues().fullName || "Valued Learner",
-          email: currentUser.email || form.getValues().email || "student@cortex.edu",
-        }}
-      />
+      {/* Registration Modal */}
+      <Dialog open={isRegisterModalOpen} onOpenChange={setIsRegisterModalOpen}>
+        <DialogContent className="max-w-md rounded-3xl border-slate-200 p-6 bg-white shadow-xl">
+          <DialogHeader className="space-y-1">
+            <DialogTitle className="text-xl font-bold text-[#082B63]">
+              Register for Event
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Fill out your details to secure your spot for <strong>{event.title}</strong>
+            </DialogDescription>
+          </DialogHeader>
 
-      {/* Camera QR Scanner Dialog for Admins / Organizers */}
-      <EventScannerDialog
-        isOpen={isScannerDialogOpen}
-        onOpenChange={setIsScannerDialogOpen}
-        event={event}
-        attendees={attendeeRoster}
-        onCheckInSuccess={handleCheckInAttendee}
+          <form onSubmit={handleConfirmRegistration} className="space-y-4 pt-3">
+            {/* Full Name */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700">Full Name</label>
+              <input
+                type="text"
+                required
+                value={regFullName}
+                onChange={(e) => setRegFullName(e.target.value)}
+                placeholder="Your full name"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 text-sm outline-none transition focus:border-[#0B3F8C] focus:bg-white focus:ring-2 focus:ring-[#0B3F8C]/10"
+              />
+            </div>
+
+            {/* Email Address */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700">Email Address</label>
+              <input
+                type="email"
+                required
+                value={regEmail}
+                onChange={(e) => setRegEmail(e.target.value)}
+                placeholder="your.email@cortex.edu"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 text-sm outline-none transition focus:border-[#0B3F8C] focus:bg-white focus:ring-2 focus:ring-[#0B3F8C]/10"
+              />
+            </div>
+
+            {/* Phone Number */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700">Phone Number</label>
+              <input
+                type="tel"
+                value={regPhone}
+                onChange={(e) => setRegPhone(e.target.value)}
+                placeholder="e.g. +855 12 345 678"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 text-sm outline-none transition focus:border-[#0B3F8C] focus:bg-white focus:ring-2 focus:ring-[#0B3F8C]/10"
+              />
+            </div>
+
+            <DialogFooter className="pt-2 gap-2 sm:gap-0">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsRegisterModalOpen(false)}
+                className="rounded-xl border-slate-200 text-xs font-semibold text-slate-700"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={isRegistering}
+                className="rounded-xl bg-black hover:bg-slate-800 text-xs font-bold text-white px-5"
+              >
+                {isRegistering ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                ) : null}
+                Confirm Registration
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <DialogContent className="max-w-md rounded-2xl border-slate-200">
+          <DialogHeader className="space-y-2">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-600">
+              <Trash2 className="h-6 w-6" />
+            </div>
+            <DialogTitle className="text-center text-lg font-bold text-slate-900">
+              Delete Event?
+            </DialogTitle>
+            <DialogDescription className="text-center text-xs text-slate-500 leading-relaxed">
+              Are you sure you want to delete <strong className="text-slate-700">{event.title}</strong>? This action cannot be undone and will cancel all attendee registrations.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0 pt-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsDeleteDialogOpen(false)}
+              className="rounded-xl border-slate-200 text-xs font-semibold text-slate-700"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleDeleteEvent}
+              disabled={isDeleting}
+              className="rounded-xl bg-red-600 hover:bg-red-700 text-xs font-semibold text-white"
+            >
+              {isDeleting ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
+              Confirm Delete
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Student QR Code Ticket Modal */}
+      {myAttendeeRecord && (
+        <EventTicketModal
+          isOpen={isTicketModalOpen}
+          onOpenChange={setIsTicketModalOpen}
+          event={event}
+          attendee={myAttendeeRecord}
+        />
+      )}
+
+      {/* Admin Live Webcam QR Scanner Dialog */}
+      <QrScanModal
+        isOpen={isScannerModalOpen}
+        onOpenChange={setIsScannerModalOpen}
+        eventId={event.id}
+        attendees={attendees}
+        onCheckInSuccess={handleScannerSuccess}
       />
     </div>
   );

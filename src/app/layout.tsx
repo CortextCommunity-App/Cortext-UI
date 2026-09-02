@@ -3,7 +3,9 @@ import { Inter, Kantumruy_Pro, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { SileoProvider } from "@/components/providers/sileo-provider";
 import { TranslationProvider } from "@/providers/TranslationProvider";
+import { SWRProvider } from "@/providers/swr-provider";
 import { cn } from "@/lib/utils";
+import { Toaster } from "sonner";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -128,7 +130,10 @@ export default function RootLayout({
         suppressHydrationWarning
       >
         <SileoProvider />
-        <TranslationProvider>{children}</TranslationProvider>
+        <Toaster position="top-right" richColors />
+        <SWRProvider>
+          <TranslationProvider>{children}</TranslationProvider>
+        </SWRProvider>
       </body>
     </html>
   );

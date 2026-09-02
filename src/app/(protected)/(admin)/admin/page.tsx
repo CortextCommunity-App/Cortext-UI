@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { JetBrains_Mono } from "next/font/google";
-import { adminService, type AdminStats } from "@/services/admin.service";
+import { adminService, type AdminStats, type AdminUserItem, type AdminUserPage, type AuditLogItem } from "@/services/admin.service";
 import {
   Search,
   MoreHorizontal,
@@ -51,7 +51,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
   DialogContent,
@@ -88,99 +88,17 @@ interface UserItem {
   role: "student" | "instructor" | "admin";
   status: "Active" | "Suspended";
   joinedDate: string;
+  avatarUrl?: string | null;
 }
 
-const INITIAL_USERS: UserItem[] = [
-  {
-    id: "1",
-    fullName: "Pheng Mengheak",
-    username: "mengheak_student",
-    email: "pheng.mengheak@student.cortex.com",
-    role: "student",
-    status: "Active",
-    joinedDate: "2026-08-15",
-  },
-  {
-    id: "2",
-    fullName: "Dr. Adrian Lee",
-    username: "dr_lee",
-    email: "adrian.lee@instructor.cortex.com",
-    role: "instructor",
-    status: "Active",
-    joinedDate: "2026-05-10",
-  },
-  {
-    id: "3",
-    fullName: "Sarah Connor",
-    username: "s_connor",
-    email: "sarah.connor@student.cortex.com",
-    role: "student",
-    status: "Active",
-    joinedDate: "2026-07-22",
-  },
-  {
-    id: "4",
-    fullName: "Admin Controller",
-    username: "admin_cortex",
-    email: "admin@cortex.com",
-    role: "admin",
-    status: "Active",
-    joinedDate: "2026-01-01",
-  },
-  {
-    id: "5",
-    fullName: "Prof. Elena Rostova",
-    username: "elena_r",
-    email: "elena.rostova@instructor.cortex.com",
-    role: "instructor",
-    status: "Suspended",
-    joinedDate: "2026-03-12",
-  },
-  {
-    id: "6",
-    fullName: "Vannak Dev",
-    username: "vannak_dev",
-    email: "vannak.dev@student.cortex.com",
-    role: "student",
-    status: "Active",
-    joinedDate: "2026-08-01",
-  },
-];
-
-const ACTIVITIES = [
-  {
-    id: "1",
-    description: "Admin created new event: 'Fall Hackathon 2026'",
-    type: "Events",
-    badgeStyle: "bg-blue-50 text-blue-700 border-blue-200",
-    time: "2 hours ago",
-    targetUrl: "/events",
-  },
-  {
-    id: "2",
-    description: "New user @jane_smith registered",
-    type: "Users",
-    badgeStyle: "bg-slate-50 text-slate-700 border-slate-200",
-    time: "4 hours ago",
-    targetUrl: "/users/jane_smith",
-  },
-  {
-    id: "3",
-    description: "User @pheng asked a new question in Spring Boot",
-    type: "Questions",
-    badgeStyle: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    time: "5 hours ago",
-    targetUrl: "/questions",
-  },
-  {
-    id: "4",
-    description: "New conversation started between @mengheak_student and @dr_lee",
-    type: "Messages",
-    badgeStyle: "bg-indigo-50 text-indigo-700 border-indigo-200",
-    time: "1 day ago",
-    targetUrl: "/messages",
-  },
-];
+interface ActivityItem {
+  id: string;
+  description: string;
+  type: string;
+  badgeStyle: string;
+  time: string;
+  targetUrl: string;
+}
 
 // ── Main Page Component ────────────────────────────────────────────
 
@@ -189,8 +107,11 @@ export default function AdminDashboardPage() {
   const [activeTab, setActiveTab] = useState<"users" | "activity">("users");
 
   // User management state
-  const [users, setUsers] = useState<UserItem[]>(INITIAL_USERS);
+  const [users, setUsers] = useState<UserItem[]>([]);
   const [liveStats, setLiveStats] = useState<AdminStats | null>(null);
+  const [totalUserCount, setTotalUserCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
@@ -201,15 +122,22 @@ export default function AdminDashboardPage() {
   const [newRole, setNewRole] = useState<"student" | "instructor" | "admin">("student");
   const [userToSuspend, setUserToSuspend] = useState<UserItem | null>(null);
   const [userToDelete, setUserToDelete] = useState<UserItem | null>(null);
+  const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
 
-  // Fetch live stats & users from Spring Boot
+  // Fetch live stats, filtered users, and audit activity from Spring Boot.
   useEffect(() => {
     let isCurrent = true;
     async function loadAdminData() {
       try {
-        const [statsRes, usersRes] = await Promise.allSettled([
+        const [statsRes, usersRes, auditRes] = await Promise.allSettled([
           adminService.getAdminStats(),
-          adminService.getUsers({ page: 0, size: 100 }),
+          adminService.getUsers({
+            page: currentPage - 1,
+            size: itemsPerPage,
+            role: roleFilter === "all" ? undefined : roleFilter.toUpperCase(),
+            search: searchQuery.trim() || undefined,
+          }),
+          adminService.getAuditLogs({ page: 0, size: 20 }),
         ]);
 
         if (statsRes.status === "fulfilled" && statsRes.value && isCurrent) {
@@ -217,40 +145,56 @@ export default function AdminDashboardPage() {
         }
 
         if (usersRes.status === "fulfilled" && usersRes.value && isCurrent) {
-          const payload = usersRes.value;
-          const items = Array.isArray(payload)
-            ? payload
-            : Array.isArray(payload?.content)
-            ? payload.content
+          const raw = usersRes.value as any;
+          const userList: any[] = Array.isArray(raw)
+            ? raw
+            : Array.isArray(raw?.content)
+            ? raw.content
+            : Array.isArray(raw?.data)
+            ? raw.data
             : [];
-          if (items.length > 0) {
-            interface ApiUser {
-              id?: string | number;
-              fullName?: string;
-              name?: string;
-              firstName?: string;
-              lastName?: string;
-              username?: string;
-              email?: string;
-              role?: string;
-              status?: string;
-              createdAt?: string;
-            }
-            const normalized: UserItem[] = (items as ApiUser[]).map((u, idx) => ({
-              id: String(u.id || idx + 1),
-              fullName: u.fullName || u.name || `${u.firstName || ""} ${u.lastName || ""}`.trim() || "User",
-              username: u.username || "user",
+
+          const normalized: UserItem[] = userList.map((u: any) => ({
+              id: String(u.id),
+              fullName: u.fullName || u.name || `${u.firstName || ""} ${u.lastName || ""}`.trim() || u.username || "User",
+              username: u.username || u.name || "user",
               email: u.email || "",
-              role: (u.role || "student").toLowerCase().includes("instructor")
+              role: String(u.role || u.roleName || "student").toLowerCase().includes("instructor")
                 ? "instructor"
-                : (u.role || "student").toLowerCase().includes("admin")
+                : String(u.role || u.roleName || "student").toLowerCase().includes("admin")
                 ? "admin"
                 : "student",
-              status: (u.status === "SUSPENDED" || u.status === "BANNED") ? "Suspended" : "Active",
-              joinedDate: u.createdAt ? new Date(u.createdAt).toISOString().split("T")[0] : "2026-08-01",
-            }));
-            setUsers(normalized);
-          }
+              status: u.active || u.status === "ACTIVE" || u.accountStatus === "ACTIVE" ? "Active" : "Suspended",
+              joinedDate: u.createdAt ? new Date(u.createdAt).toISOString().split("T")[0] : (u.joinedDate || new Date().toISOString().split("T")[0]),
+              avatarUrl: u.avatarUrl || u.avatar_url || u.profileImage || u.profile_image || u.avatar || null,
+          }));
+          setUsers(normalized);
+          setTotalUserCount(raw?.totalElements ?? normalized.length);
+          setTotalPages(Math.max(1, raw?.totalPages ?? 1));
+        }
+
+        if (auditRes.status === "fulfilled" && isCurrent) {
+          const raw = auditRes.value as any;
+          const list: any[] = Array.isArray(raw)
+            ? raw
+            : Array.isArray(raw?.content)
+            ? raw.content
+            : Array.isArray(raw?.data)
+            ? raw.data
+            : [];
+
+          setActivities(list.map((item: any) => ({
+            id: String(item.id || Math.random()),
+            description: item.details || item.action || "Platform activity event",
+            type: item.targetType || item.action || "System",
+            badgeStyle: String(item.targetType || item.action || "").toUpperCase().includes("SECURITY")
+              ? "bg-rose-50 text-rose-700 border-rose-200"
+              : String(item.targetType || item.action || "").toUpperCase().includes("EVENT")
+              ? "bg-blue-50 text-blue-700 border-blue-200"
+              : "bg-slate-50 text-slate-700 border-slate-200",
+            time: item.timestamp ? new Date(item.timestamp).toLocaleString() : new Date().toLocaleString(),
+            targetUrl: "/admin",
+          })));
         }
       } catch (err) {
         console.warn("Spring Boot Admin API notice:", err);
@@ -260,13 +204,13 @@ export default function AdminDashboardPage() {
     return () => {
       isCurrent = false;
     };
-  }, []);
+  }, [currentPage, roleFilter, searchQuery]);
 
   // Stats
   const stats = useMemo(() => {
     if (liveStats) {
       return {
-        total: liveStats.totalUsers || users.length,
+        total: liveStats.totalUsers,
         students: liveStats.totalStudents || users.filter((u) => u.role === "student").length,
         instructors: liveStats.totalInstructors || users.filter((u) => u.role === "instructor").length,
         active: (liveStats.totalUsers - (liveStats.bannedUsers || 0)) || users.filter((u) => u.status === "Active").length,
@@ -291,23 +235,8 @@ export default function AdminDashboardPage() {
   };
 
   // Filtered & paginated users
-  const filteredUsers = useMemo(() => {
-    return users.filter((user) => {
-      const matchesSearch =
-        user.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        user.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        user.username.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesRole = roleFilter === "all" || user.role === roleFilter;
-      return matchesSearch && matchesRole;
-    });
-  }, [users, searchQuery, roleFilter]);
-
-  const totalPages = Math.ceil(filteredUsers.length / itemsPerPage) || 1;
   const safeCurrentPage = Math.min(currentPage, totalPages);
-  const paginatedUsers = useMemo(() => {
-    const startIndex = (safeCurrentPage - 1) * itemsPerPage;
-    return filteredUsers.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredUsers, safeCurrentPage, itemsPerPage]);
+  const paginatedUsers = users;
 
   // Action handlers
   const handleEditRoleClick = (user: UserItem) => {
@@ -316,26 +245,44 @@ export default function AdminDashboardPage() {
   };
 
   const handleSaveRole = async () => {
-    if (!userToEdit) return;
+    if (!userToEdit || updatingUserId) return;
     const targetId = userToEdit.id;
     const targetName = userToEdit.fullName;
+    const previousRole = userToEdit.role;
     const updatedRole = newRole;
+
+    setUserToEdit(null);
+    setUpdatingUserId(targetId);
 
     setUsers((prev) =>
       prev.map((u) => (u.id === targetId ? { ...u, role: updatedRole } : u))
     );
-    setUserToEdit(null);
+
+    if (typeof document !== "undefined") {
+      document.body.style.pointerEvents = "";
+    }
 
     try {
       await adminService.updateUserRole(targetId, updatedRole.toUpperCase());
-    } catch {
-      // Backend notified
+      sileo.success({
+        title: "Role Updated",
+        description: `Successfully updated ${targetName}'s role to ${updatedRole.toUpperCase()}.`,
+      });
+    } catch (err: any) {
+      console.error("Failed to update user role:", err);
+      setUsers((prev) =>
+        prev.map((u) => (u.id === targetId ? { ...u, role: previousRole } : u))
+      );
+      sileo.error({
+        title: "Update Failed",
+        description: err?.message || "Failed to update user role.",
+      });
+    } finally {
+      setUpdatingUserId(null);
+      if (typeof document !== "undefined") {
+        document.body.style.pointerEvents = "";
+      }
     }
-
-    sileo.success({
-      title: "Role Updated",
-      description: `Successfully updated ${targetName}'s role to ${updatedRole.toUpperCase()}.`,
-    });
   };
 
   const handleSuspendClick = (user: UserItem) => {
@@ -343,35 +290,53 @@ export default function AdminDashboardPage() {
   };
 
   const handleConfirmSuspendToggle = async () => {
-    if (!userToSuspend) return;
+    if (!userToSuspend || updatingUserId) return;
     const targetId = userToSuspend.id;
     const targetName = userToSuspend.fullName;
     const isSuspending = userToSuspend.status === "Active";
     const nextStatus = isSuspending ? "Suspended" : "Active";
+    const nextBackendStatus = isSuspending ? "SUSPENDED" : "ACTIVE";
 
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === targetId ? { ...u, status: nextStatus } : u
-      )
-    );
+    // Close dialog immediately to release pointer events and DOM overlay
     setUserToSuspend(null);
+    setUpdatingUserId(targetId);
 
-    try {
-      await adminService.updateUserStatus(targetId, isSuspending ? "SUSPENDED" : "ACTIVE");
-    } catch {
-      // Backend notified
+    // Optimistically update UI state
+    setUsers((prev) =>
+      prev.map((u) => (u.id === targetId ? { ...u, status: nextStatus } : u))
+    );
+
+    if (typeof document !== "undefined") {
+      document.body.style.pointerEvents = "";
     }
 
-    if (isSuspending) {
-      sileo.success({
-        title: "Account Suspended",
-        description: `Access has been suspended for ${targetName}.`,
+    try {
+      await adminService.updateUserStatus(targetId, nextBackendStatus);
+      if (isSuspending) {
+        sileo.success({
+          title: "Account Suspended",
+          description: `Access has been suspended for ${targetName}.`,
+        });
+      } else {
+        sileo.success({
+          title: "Account Restored",
+          description: `Access has been restored for ${targetName}.`,
+        });
+      }
+    } catch (err: any) {
+      console.error("Failed to update user status:", err);
+      setUsers((prev) =>
+        prev.map((u) => (u.id === targetId ? { ...u, status: isSuspending ? "Active" : "Suspended" } : u))
+      );
+      sileo.error({
+        title: "Status Update Failed",
+        description: err?.message || "Failed to update user status.",
       });
-    } else {
-      sileo.success({
-        title: "Account Restored",
-        description: `Access has been restored for ${targetName}.`,
-      });
+    } finally {
+      setUpdatingUserId(null);
+      if (typeof document !== "undefined") {
+        document.body.style.pointerEvents = "";
+      }
     }
   };
 
@@ -380,23 +345,37 @@ export default function AdminDashboardPage() {
   };
 
   const handleDeleteConfirm = async () => {
-    if (!userToDelete) return;
+    if (!userToDelete || updatingUserId) return;
     const targetId = userToDelete.id;
     const targetName = userToDelete.fullName;
 
-    setUsers((prev) => prev.filter((u) => u.id !== targetId));
     setUserToDelete(null);
+    setUpdatingUserId(targetId);
+
+    setUsers((prev) => prev.filter((u) => u.id !== targetId));
+
+    if (typeof document !== "undefined") {
+      document.body.style.pointerEvents = "";
+    }
 
     try {
       await adminService.deleteUser(targetId);
-    } catch {
-      // Backend notified
+      sileo.success({
+        title: "User Account Deleted",
+        description: `Successfully deleted account for ${targetName}.`,
+      });
+    } catch (err: any) {
+      console.error("Failed to delete user:", err);
+      sileo.error({
+        title: "Deletion Failed",
+        description: err?.message || "Failed to delete user account.",
+      });
+    } finally {
+      setUpdatingUserId(null);
+      if (typeof document !== "undefined") {
+        document.body.style.pointerEvents = "";
+      }
     }
-
-    sileo.success({
-      title: "User Account Deleted",
-      description: `Successfully deleted account for ${targetName}.`,
-    });
   };
 
   const getRoleBadge = (role: string) => {
@@ -451,7 +430,7 @@ export default function AdminDashboardPage() {
               </div>
             </div>
             <div className={cn("text-3xl font-extrabold text-slate-900 mt-2", jetbrainsMono.className)}>
-              1,248
+              {(liveStats?.totalUsers ?? 0).toLocaleString()}
             </div>
             <div className="mt-2.5">
               <span className="inline-flex items-center rounded-full border border-blue-100/60 bg-blue-50/80 px-2.5 py-0.5 text-xs font-medium text-blue-700">
@@ -472,7 +451,7 @@ export default function AdminDashboardPage() {
               </div>
             </div>
             <div className={cn("text-3xl font-extrabold text-slate-900 mt-2", jetbrainsMono.className)}>
-              3
+              {(liveStats?.activeEvents ?? 0).toLocaleString()}
             </div>
             <div className="mt-2.5">
               <span className="inline-flex items-center rounded-full border border-orange-100/60 bg-orange-50/80 px-2.5 py-0.5 text-xs font-medium text-orange-700">
@@ -493,7 +472,7 @@ export default function AdminDashboardPage() {
               </div>
             </div>
             <div className={cn("text-3xl font-extrabold text-slate-900 mt-2", jetbrainsMono.className)}>
-              843
+              {(liveStats?.totalQuestions ?? 0).toLocaleString()}
             </div>
             <div className="mt-2.5">
               <span className="inline-flex items-center rounded-full border border-emerald-100/60 bg-emerald-50/80 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
@@ -514,7 +493,7 @@ export default function AdminDashboardPage() {
               </div>
             </div>
             <div className={cn("text-3xl font-extrabold text-slate-900 mt-2", jetbrainsMono.className)}>
-              42
+              {(liveStats?.conversations ?? 0).toLocaleString()}
             </div>
             <div className="mt-2.5">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-100/60 bg-purple-50/80 px-2.5 py-0.5 text-xs font-medium text-purple-700">
@@ -588,7 +567,7 @@ export default function AdminDashboardPage() {
                 ? "bg-orange-100 text-orange-700"
                 : "bg-slate-100 text-slate-500",
             )}>
-              {ACTIVITIES.length}
+              {activities.length}
             </span>
           </button>
         </div>
@@ -658,7 +637,10 @@ export default function AdminDashboardPage() {
                       <TableRow key={user.id} className="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
                         <TableCell className="py-3.5 pl-5">
                           <div className="flex items-center gap-3">
-                            <Avatar className="h-8 w-8 ring-1 ring-slate-200">
+                            <Avatar className="h-8 w-8 ring-1 ring-slate-200 shrink-0">
+                              {user.avatarUrl && (
+                                <AvatarImage src={user.avatarUrl} alt={user.fullName} className="object-cover" />
+                              )}
                               <AvatarFallback className={cn("bg-slate-100 text-slate-700 font-bold text-xs", jetbrainsMono.className)}>
                                 {getInitials(user.fullName)}
                               </AvatarFallback>
@@ -699,7 +681,16 @@ export default function AdminDashboardPage() {
                                 <MoreHorizontal className="h-4 w-4" />
                               </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-48 rounded-xl border-slate-200 shadow-md p-1">
+                            <DropdownMenuContent
+                              align="end"
+                              className="w-48 rounded-xl border-slate-200 shadow-md p-1"
+                              onCloseAutoFocus={(e) => {
+                                e.preventDefault();
+                                if (typeof document !== "undefined") {
+                                  document.body.style.pointerEvents = "";
+                                }
+                              }}
+                            >
                               <DropdownMenuLabel className="px-2.5 py-1 text-[11px] font-mono text-slate-400 uppercase tracking-wider">Manage User</DropdownMenuLabel>
                               <DropdownMenuSeparator className="my-1" />
                               <DropdownMenuItem asChild>
@@ -764,7 +755,7 @@ export default function AdminDashboardPage() {
             {/* Pagination Footer */}
             <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between border-t border-slate-200/80 bg-slate-50/50">
               <p className={cn("text-xs font-mono text-slate-500", jetbrainsMono.className)}>
-                Showing {filteredUsers.length > 0 ? (safeCurrentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(safeCurrentPage * itemsPerPage, filteredUsers.length)} of {filteredUsers.length} users
+                Showing {totalUserCount > 0 ? (safeCurrentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(safeCurrentPage * itemsPerPage, totalUserCount)} of {totalUserCount} users
               </p>
               <div className="flex items-center gap-2">
                 <Button
@@ -798,43 +789,55 @@ export default function AdminDashboardPage() {
         {/* ── Tab Content: activity.log ─────────────────────── */}
         {activeTab === "activity" && (
           <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-slate-50/70 hover:bg-slate-50/70 border-b border-slate-200/80">
-                  <TableHead className={cn("py-3 text-xs font-mono font-bold text-slate-500 uppercase tracking-wider pl-5", jetbrainsMono.className)}>Event</TableHead>
-                  <TableHead className={cn("py-3 text-xs font-mono font-bold text-slate-500 uppercase tracking-wider", jetbrainsMono.className)}>Type</TableHead>
-                  <TableHead className={cn("py-3 text-xs font-mono font-bold text-slate-500 uppercase tracking-wider", jetbrainsMono.className)}>Time</TableHead>
-                  <TableHead className={cn("py-3 text-xs font-mono font-bold text-slate-500 uppercase tracking-wider text-right pr-6", jetbrainsMono.className)}>Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {ACTIVITIES.map((act) => (
-                  <TableRow key={act.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/50 transition-colors">
-                    <TableCell className="font-medium min-w-[280px] pl-5 py-3.5 text-sm text-slate-800">
-                      {act.description}
-                    </TableCell>
-                    <TableCell className="py-3.5">
-                      <Badge className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold shadow-none whitespace-nowrap bg-transparent ${act.badgeStyle}`}>
-                        {act.type}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className={cn("text-xs text-slate-500 font-mono font-medium py-3.5", jetbrainsMono.className)}>
-                      {act.time}
-                    </TableCell>
-                    <TableCell className="text-right pr-6 py-3.5">
-                      <Button
-                        asChild
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 rounded-lg text-[#0b3f8c] hover:bg-[#0b3f8c]/10 text-xs font-semibold"
-                      >
-                        <Link href={act.targetUrl}>Manage</Link>
-                      </Button>
-                    </TableCell>
+            {activities.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-slate-50/70 hover:bg-slate-50/70 border-b border-slate-200/80">
+                    <TableHead className={cn("py-3 text-xs font-mono font-bold text-slate-500 uppercase tracking-wider pl-5", jetbrainsMono.className)}>Event</TableHead>
+                    <TableHead className={cn("py-3 text-xs font-mono font-bold text-slate-500 uppercase tracking-wider", jetbrainsMono.className)}>Type</TableHead>
+                    <TableHead className={cn("py-3 text-xs font-mono font-bold text-slate-500 uppercase tracking-wider", jetbrainsMono.className)}>Time</TableHead>
+                    <TableHead className={cn("py-3 text-xs font-mono font-bold text-slate-500 uppercase tracking-wider text-right pr-6", jetbrainsMono.className)}>Action</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {activities.map((act) => (
+                    <TableRow key={act.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/50 transition-colors">
+                      <TableCell className="font-medium min-w-[280px] pl-5 py-3.5 text-sm text-slate-800">
+                        {act.description}
+                      </TableCell>
+                      <TableCell className="py-3.5">
+                        <Badge className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold shadow-none whitespace-nowrap bg-transparent ${act.badgeStyle}`}>
+                          {act.type}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className={cn("text-xs text-slate-500 font-mono font-medium py-3.5", jetbrainsMono.className)}>
+                        {act.time}
+                      </TableCell>
+                      <TableCell className="text-right pr-6 py-3.5">
+                        <Button
+                          asChild
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 rounded-lg text-[#0b3f8c] hover:bg-[#0b3f8c]/10 text-xs font-semibold"
+                        >
+                          <Link href={act.targetUrl}>Manage</Link>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <div className="flex flex-col items-center justify-center p-12 text-center bg-white">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 mb-3">
+                  <ShieldCheck className="h-6 w-6 text-slate-500" />
+                </div>
+                <p className="text-sm font-bold text-slate-800 font-mono">No activity records logged yet</p>
+                <p className="text-xs text-slate-500 mt-1 max-w-sm">
+                  System security, user moderation, and platform events will appear here in real-time.
+                </p>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -843,7 +846,15 @@ export default function AdminDashboardPage() {
 
       {/* Edit / Change Role Dialog */}
       <Dialog open={!!userToEdit} onOpenChange={(open) => { if (!open) setUserToEdit(null); }}>
-        <DialogContent className="max-w-md rounded-2xl">
+        <DialogContent
+          className="max-w-md rounded-2xl"
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            if (typeof document !== "undefined") {
+              document.body.style.pointerEvents = "";
+            }
+          }}
+        >
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-[#082B63]">Change User Role</DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
@@ -874,7 +885,15 @@ export default function AdminDashboardPage() {
 
       {/* Suspend / Reactivate Confirmation */}
       <AlertDialog open={!!userToSuspend} onOpenChange={(open) => { if (!open) setUserToSuspend(null); }}>
-        <AlertDialogContent className="max-w-md rounded-2xl">
+        <AlertDialogContent
+          className="max-w-md rounded-2xl"
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            if (typeof document !== "undefined") {
+              document.body.style.pointerEvents = "";
+            }
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle className={cn("text-lg font-bold", userToSuspend?.status === "Active" ? "text-amber-600" : "text-emerald-600")}>
               {userToSuspend?.status === "Active" ? "Suspend User Account?" : "Reactivate User Account?"}
@@ -901,11 +920,19 @@ export default function AdminDashboardPage() {
 
       {/* Delete User Confirmation */}
       <AlertDialog open={!!userToDelete} onOpenChange={(open) => { if (!open) setUserToDelete(null); }}>
-        <AlertDialogContent className="max-w-md rounded-2xl">
+        <AlertDialogContent
+          className="max-w-md rounded-2xl"
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            if (typeof document !== "undefined") {
+              document.body.style.pointerEvents = "";
+            }
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle className="text-lg font-bold text-rose-600">Delete User Account</AlertDialogTitle>
             <AlertDialogDescription className="text-xs text-slate-600 leading-relaxed">
-              Are you sure you want to permanently delete <span className="font-semibold text-slate-900">{userToDelete?.fullName}</span> (@{userToDelete?.username})? All associated posts, reputation points, and demo discussions will be removed. This action cannot be undone.
+              Are you sure you want to permanently delete <span className="font-semibold text-slate-900">{userToDelete?.fullName}</span> (@{userToDelete?.username})? All associated posts and reputation points will be removed. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2 sm:gap-0">

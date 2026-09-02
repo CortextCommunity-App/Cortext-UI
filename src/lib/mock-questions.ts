@@ -28,6 +28,7 @@ export type MockAnswer = {
 export type MockQuestion = {
   id: string;
   authorId?: string;
+  authorUsername?: string;
   course: string;
   topic: string;
   title: string;

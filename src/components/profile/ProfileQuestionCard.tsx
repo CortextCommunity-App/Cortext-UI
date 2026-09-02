@@ -42,8 +42,8 @@ export function ProfileQuestionCard({
         </div>
 
         <div>
-          <Link href="/questions">
-            <h3 className="text-base font-bold text-foreground leading-snug cursor-pointer transition hover:text-primary">
+          <Link href={question.id ? `/questions/${question.id}` : "/questions"}>
+            <h3 className="text-base font-bold text-[#082B63] leading-snug cursor-pointer transition hover:text-blue-600">
               {question.title}
             </h3>
           </Link>

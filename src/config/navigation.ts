@@ -3,10 +3,8 @@ import {
   CalendarBlank,
   ChatCircleDots,
   ChatsCircle,
-  ShieldCheck,
   SquaresFour,
   Trophy,
-  Users,
 } from "@phosphor-icons/react";
 import type { UserRole } from "@/types/auth";
 
@@ -45,9 +43,7 @@ export const adminNavigation: NavigationSection[] = [
   {
     title: "Platform Administration",
     items: [
-      { label: "KPI Dashboard", href: "/admin", icon: SquaresFour },
-      { label: "User Management", href: "/admin/users", icon: Users },
-      { label: "Audit Logs", href: "/admin/audit-logs", icon: ShieldCheck },
+      { label: "Dashboard", href: "/admin", icon: SquaresFour },
     ],
   },
   {

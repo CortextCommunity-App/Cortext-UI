@@ -235,6 +235,7 @@ export function normalizeBackendQuestion(item: RawBackendQuestion): MockQuestion
   return {
     id: String(item.id),
     authorId: item.author?.id ? String(item.author.id) : undefined,
+    authorUsername: item.author?.username,
     course,
     topic,
     title: item.title ?? "Untitled Question",

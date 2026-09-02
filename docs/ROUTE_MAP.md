@@ -40,7 +40,7 @@ Status meanings:
 | `/bookmarks` | Authenticated | Bookmarks page placeholder | Planned | `src/app/(protected)/bookmarks/page.tsx` |
 | `/settings` | Authenticated | Account security and password settings | Complete | `src/app/(protected)/settings/page.tsx`, `src/components/settings/ChangePasswordForm.tsx` |
 | `/topics` | Authenticated | Topics page placeholder | Planned | `src/app/(protected)/topics/page.tsx` |
-| `/events` | Authenticated | Events and hackathons calendar page | Complete | `src/app/(protected)/events/page.tsx`, `src/components/events/*` |
+| `/events` | Authenticated | Live events and hackathons discovery page | Complete | `src/app/(protected)/events/page.tsx`, `src/components/events/EventsOverview.tsx` |
 | `/events/[id]` | Authenticated | Event detail full-page view with hero, two-column layout, and RSVP | Complete | `src/app/(protected)/events/[id]/page.tsx` |
 
 ## Instructor & Student Shared Routes
@@ -52,8 +52,8 @@ Students and Instructors share identical sidebar navigation (`/questions`, `/mes
 | Route | Access | Purpose | Status | Main files |
 | --- | --- | --- | --- | --- |
 | `/admin` | Admin only | KPI Dashboard (`GET /api/v1/admin/stats`), user moderation, and live activity stream | Complete | `src/app/(protected)/(admin)/admin/page.tsx` |
-| `/admin/users` | Admin only | Live User management table (`GET /api/v1/admin/users`) | Complete | `src/app/(protected)/(admin)/admin/users/page.tsx` |
-| `/admin/audit-logs` | Admin only | Live platform audit log ledger (`GET /api/v1/admin/audit-logs`) | Complete | `src/app/(protected)/(admin)/admin/audit-logs/page.tsx` |
+| `/admin/users` | Admin only | Legacy route redirects to the unified admin dashboard | Redirected | `src/app/(protected)/(admin)/admin/users/page.tsx` |
+| `/admin/audit-logs` | Admin only | Legacy route redirects to `/admin/users` | Redirected | `src/app/(protected)/(admin)/admin/audit-logs/page.tsx` |
 | `/admin/analytics` | Admin only | Analytics placeholder | Planned | `src/app/(protected)/(admin)/admin/analytics/page.tsx` |
 | `/admin/feedback` | Admin only | Feedback and polls placeholder | Planned | `src/app/(protected)/(admin)/admin/feedback/page.tsx` |
 

@@ -121,11 +121,31 @@ export default function RegisterPage() {
         title: "Verification code sent",
         description: `We've sent a 6-digit OTP code to ${updatedForm.email}.`,
       });
+      setStep(3);
     } catch (err: unknown) {
-      console.warn("Backend registration notice:", err);
+      const apiError = err as {
+        message?: string;
+        data?: { payload?: Record<string, string>; data?: Record<string, string> };
+      };
+      const validationPayload =
+        apiError.data?.payload || apiError.data?.data;
+      const validationMessage = validationPayload
+        ? Object.entries(validationPayload)
+            .map(([field, message]) => `${field}: ${message}`)
+            .join("; ")
+        : undefined;
+      const msg =
+        validationMessage ||
+        apiError.message ||
+        "Registration failed. Please check your details and try again.";
+
+      setError(msg);
+      sileo.error({
+        title: "Registration Failed",
+        description: msg,
+      });
     } finally {
       setIsSubmitting(false);
-      setStep(3);
     }
   }
 
