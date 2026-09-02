@@ -5,7 +5,6 @@ WORKDIR /app
 
 COPY package.json package-lock.json* ./
 RUN npm ci
-
 # ── Stage 2: Builder ──────────────────────────────────────────────────────────
 FROM node:20-alpine AS builder
 WORKDIR /app

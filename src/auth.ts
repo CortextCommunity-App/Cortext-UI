@@ -15,7 +15,11 @@ function normalizeUserRole(role: unknown): UserRole {
 }
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
-  secret: process.env.AUTH_SECRET ?? "cortex-community-dev-secret",
+  trustHost: true,
+  secret:
+    process.env.AUTH_SECRET ||
+    process.env.NEXTAUTH_SECRET ||
+    "47074940d44b7bf2ac006246aa62bf22356dcef7392846764131330c5c36cd39",
   session: {
     strategy: "jwt",
   },
