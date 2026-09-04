@@ -115,6 +115,8 @@ export interface RawBackendQuestion {
   isFollowingTopic?: boolean;
   isMine?: boolean;
   isAssigned?: boolean;
+  imageUrl?: string;
+  image_url?: string;
   answers?: RawBackendAnswer[];
 }
 
@@ -261,6 +263,7 @@ export function normalizeBackendQuestion(item: RawBackendQuestion): MockQuestion
     isFollowingTopic: Boolean(item.isFollowingTopic ?? false),
     isMine: Boolean(item.isMine ?? false),
     isAssigned: Boolean(item.isAssigned ?? false),
+    imageUrl: item.imageUrl || item.image_url || undefined,
     answers,
   };
 }
@@ -302,17 +305,26 @@ export const questionService = {
     return apiClient.get<RawBackendQuestion>(`/questions/${questionId}`);
   },
 
-  async createQuestion(payload: {
-    title: string;
-    content: string;
-    course?: string;
-    topic?: string;
-    tags?: string[];
-    tagNames?: string[];
-    tagIds?: string[];
-    categoryId?: string | number | null;
-    categoryName?: string;
-  }) {
+  async createQuestion(
+    payload:
+      | FormData
+      | {
+          title: string;
+          content?: string;
+          course?: string;
+          topic?: string;
+          tags?: string[];
+          tagNames?: string[];
+          tagIds?: string[];
+          categoryId?: string | number | null;
+          categoryName?: string;
+          imageUrl?: string;
+        }
+  ) {
+    if (payload instanceof FormData) {
+      return apiClient.post<RawBackendQuestion>("/questions", payload);
+    }
+
     const finalPayload = {
       ...payload,
       tagNames: payload.tagNames || payload.tags || [],

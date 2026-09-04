@@ -245,11 +245,11 @@ export function QuestionsFeed() {
         <div className="flex items-center gap-3">
           <Button
             asChild
-            className="h-10 rounded-xl bg-blue-600 px-4 text-white font-medium shadow-sm transition-all duration-150 active:scale-[0.98] hover:bg-blue-700 cursor-pointer"
+            className="h-10 rounded-xl bg-blue-600 px-4 !text-white font-medium shadow-sm transition-all duration-150 active:scale-[0.98] hover:bg-blue-700 hover:!text-white cursor-pointer"
           >
-            <Link href="/questions/ask">
-              <Plus className="mr-1.5 h-4 w-4" />
-              <span>Ask Question</span>
+            <Link href="/questions/ask" className="inline-flex items-center !text-white" style={{ color: "#ffffff" }}>
+              <Plus className="mr-1.5 h-4 w-4 !text-white" style={{ color: "#ffffff" }} />
+              <span className="!text-white" style={{ color: "#ffffff" }}>Ask Question</span>
             </Link>
           </Button>
         </div>
@@ -370,11 +370,11 @@ export function QuestionsFeed() {
                 <Button
                   asChild
                   size="sm"
-                  className="rounded-xl bg-blue-600 px-4 text-white font-medium shadow-sm hover:bg-blue-700"
+                  className="rounded-xl bg-blue-600 px-4 !text-white font-medium shadow-sm hover:bg-blue-700 hover:!text-white"
                 >
-                  <Link href="/questions/ask">
-                    <Plus className="mr-1 h-3.5 w-3.5" />
-                    <span>Ask Question</span>
+                  <Link href="/questions/ask" className="inline-flex items-center !text-white" style={{ color: "#ffffff" }}>
+                    <Plus className="mr-1 h-3.5 w-3.5 !text-white" style={{ color: "#ffffff" }} />
+                    <span className="!text-white" style={{ color: "#ffffff" }}>Ask Question</span>
                   </Link>
                 </Button>
               </div>

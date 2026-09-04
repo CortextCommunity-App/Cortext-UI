@@ -694,3 +694,66 @@ button {
   object-fit: cover;
   border-radius: 1rem;
 }
+
+/* ============================================================
+   Modern Code Syntax Highlighting (Light Theme)
+   ============================================================ */
+.code-highlighter {
+  color: #1e293b;
+}
+
+.code-highlighter .token.comment,
+.code-highlighter .token.prolog,
+.code-highlighter .token.doctype,
+.code-highlighter .token.cdata {
+  color: #64748b;
+  font-style: italic;
+}
+
+.code-highlighter .token.punctuation {
+  color: #475569;
+}
+
+.code-highlighter .token.property,
+.code-highlighter .token.tag,
+.code-highlighter .token.boolean,
+.code-highlighter .token.number,
+.code-highlighter .token.constant,
+.code-highlighter .token.symbol {
+  color: #0284c7;
+  font-weight: 500;
+}
+
+.code-highlighter .token.selector,
+.code-highlighter .token.attr-name,
+.code-highlighter .token.string,
+.code-highlighter .token.char,
+.code-highlighter .token.builtin {
+  color: #0d9488;
+}
+
+.code-highlighter .token.operator,
+.code-highlighter .token.entity,
+.code-highlighter .token.url {
+  color: #e11d48;
+}
+
+.code-highlighter .token.atrule,
+.code-highlighter .token.attr-value,
+.code-highlighter .token.keyword {
+  color: #d946ef;
+  font-weight: 600;
+}
+
+.code-highlighter .token.function,
+.code-highlighter .token.class-name {
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.code-highlighter .token.regex,
+.code-highlighter .token.important,
+.code-highlighter .token.variable {
+  color: #ea580c;
+}
+

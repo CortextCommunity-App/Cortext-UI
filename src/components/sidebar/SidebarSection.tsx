@@ -9,13 +9,13 @@ type SidebarSectionProps = {
 
 export function SidebarSection({ title, children, collapsed = false }: SidebarSectionProps) {
   return (
-    <section className={cn("last:mb-0", collapsed ? "mb-4" : "mb-8")}>
+    <section className={cn("last:mb-0", collapsed ? "mb-3" : "mb-6")}>
       {collapsed ? null : (
-        <h2 className="px-4 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-section-title)]">
+        <h2 className="px-4 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-section-title)] mb-1">
           {title}
         </h2>
       )}
-      <div className={cn("space-y-1.5", collapsed ? "mt-0" : "mt-3")}>{children}</div>
+      <div className="space-y-0.5">{children}</div>
     </section>
   );
 }

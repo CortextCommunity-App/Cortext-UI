@@ -54,6 +54,7 @@ export type MockQuestion = {
   isMine: boolean;
   isOwner?: boolean;
   isAssigned: boolean;
+  imageUrl?: string;
   answers: MockAnswer[];
 };
 

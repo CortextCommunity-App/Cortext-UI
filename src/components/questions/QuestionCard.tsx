@@ -201,6 +201,19 @@ export function QuestionCard({
           </p>
         </div>
 
+        {/* Uploaded Photo Preview Card */}
+        {question.imageUrl && (
+          <div className="relative overflow-hidden rounded-xl border border-slate-200/80 bg-slate-900/5 max-h-80">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={question.imageUrl}
+              alt={question.title}
+              className="w-full h-auto max-h-80 object-cover object-center transition-transform duration-200 hover:scale-[1.01]"
+              loading="lazy"
+            />
+          </div>
+        )}
+
         {/* Tags: Inline code badges */}
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
           {question.tags.slice(0, 3).map((tag) => (

@@ -228,8 +228,11 @@ export function Sidebar({
           />
         </div>
       </div>
+      {!effectiveCollapsed && (
+        <div className="mx-6 border-b border-slate-200/80 mb-2" />
+      )}
 
-      <ScrollArea className={cn("flex-1 pb-6", effectiveCollapsed ? "lg:px-3 px-4" : "px-4")}>
+      <ScrollArea className={cn("flex-1 pb-6", effectiveCollapsed ? "lg:px-2 px-2" : "px-0")}>
         <nav className="space-y-0">
           {menuSections.map((section) => (
             <SidebarSection key={section.title} title={section.title} collapsed={effectiveCollapsed}>
@@ -240,6 +243,7 @@ export function Sidebar({
                   label={item.label}
                   href={item.href}
                   badge={item.badge}
+                  subItems={item.children}
                   collapsed={effectiveCollapsed}
                   onNavigate={onCloseMobile}
                 />

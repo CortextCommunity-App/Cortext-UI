@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { sileo } from "sileo";
 import {
   ArrowLeft,
@@ -10,6 +10,7 @@ import {
   Check,
   Plus,
   Tag as TagIcon,
+  UploadSimple,
   X,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
@@ -23,37 +24,39 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CortexMarkdownEditor } from "@/components/questions/CortexMarkdownEditor";
+import { Textarea } from "@/components/ui/textarea";
 import { questionService } from "@/services/question.service";
 import { taxonomyService, type Category, type Tag } from "@/services/taxonomy.service";
 
-const markdownStarter = `Describe your technical issue or question clearly.
-
-### Steps to Reproduce
-1. 
-2. 
-
-### Code Snippet
-\`\`\`typescript
-// paste relevant code here
-\`\`\`
-
-### Expected Behavior vs Actual Behavior
-`;
-
 type FieldErrors = Partial<Record<"category" | "title" | "content" | "tags", string>>;
+
+interface AttachedImage {
+  file: File;
+  previewUrl: string;
+  name: string;
+  size: string;
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export function AskQuestionForm() {
   const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Dynamic categories and tags loaded from Spring Boot backend
   const [categories, setCategories] = useState<Category[]>([]);
   const [availableTags, setAvailableTags] = useState<Tag[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
   const [title, setTitle] = useState("");
+  const [caption, setCaption] = useState("");
   const [selectedTags, setSelectedTags] = useState<string[]>(["Java", "Spring Boot"]);
   const [customTagInput, setCustomTagInput] = useState("");
-  const [content, setContent] = useState("");
+  const [attachedImage, setAttachedImage] = useState<AttachedImage | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingTaxonomy, setIsLoadingTaxonomy] = useState(true);
@@ -86,6 +89,55 @@ export function AskQuestionForm() {
       isCurrent = false;
     };
   }, []);
+
+  // Clean up object URL on unmount or replace
+  useEffect(() => {
+    return () => {
+      if (attachedImage?.previewUrl) {
+        URL.revokeObjectURL(attachedImage.previewUrl);
+      }
+    };
+  }, [attachedImage]);
+
+  // Handle image file selection
+  const handleFilesAdded = (files: FileList | File[]) => {
+    const file = files[0];
+    if (!file) return;
+
+    if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) {
+      sileo.error({
+        title: "Unsupported file",
+        description: "Please attach a PNG, JPEG, or WebP image file.",
+      });
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      sileo.warning({
+        title: "File too large",
+        description: "Photo file size must not exceed 10MB.",
+      });
+      return;
+    }
+
+    if (attachedImage?.previewUrl) {
+      URL.revokeObjectURL(attachedImage.previewUrl);
+    }
+
+    setAttachedImage({
+      file,
+      previewUrl: URL.createObjectURL(file),
+      name: file.name,
+      size: formatFileSize(file.size),
+    });
+  };
+
+  const handleRemoveImage = () => {
+    if (attachedImage?.previewUrl) {
+      URL.revokeObjectURL(attachedImage.previewUrl);
+    }
+    setAttachedImage(null);
+  };
 
   // Toggle backend tag in/out of selectedTags
   const handleToggleTag = (tagName: string) => {
@@ -159,18 +211,24 @@ export function AskQuestionForm() {
 
     try {
       const selectedCat = categories.find((c) => String(c.id) === String(selectedCategoryId));
-      const resolvedContent = content.trim() || title.trim();
-      const payload = {
-        title: title.trim(),
-        content: resolvedContent,
-        categoryId: selectedCategoryId || null,
-        categoryName: selectedCat?.name || selectedCat?.categoryName,
-        tagNames: selectedTags,
-        tags: selectedTags,
-        topic: selectedCat?.name || selectedCat?.categoryName || "General",
-      };
+      const categoryValue = selectedCat?.name || selectedCat?.categoryName || "General";
 
-      const createdQuestion = await questionService.createQuestion(payload);
+      const formData = new FormData();
+      formData.append("title", title.trim());
+      formData.append("category", categoryValue);
+      if (selectedCategoryId) {
+        formData.append("categoryId", selectedCategoryId);
+      }
+      if (caption.trim()) {
+        formData.append("content", caption.trim());
+      }
+      formData.append("tags", selectedTags.join(","));
+
+      if (attachedImage?.file) {
+        formData.append("image", attachedImage.file);
+      }
+
+      const createdQuestion = await questionService.createQuestion(formData);
 
       sileo.success({
         title: "Question Published!",
@@ -203,9 +261,9 @@ export function AskQuestionForm() {
           <Button
             asChild
             variant="outline"
-            className="h-11 rounded-xl border-[#E9EEF5] bg-white px-4 text-[#082B63] hover:bg-[#E9EEF5]/60"
+            className="h-11 rounded-xl border-[#E9EEF5] bg-white px-4 text-[#082B63] hover:bg-[#E9EEF5]/60 font-semibold"
           >
-            <Link href="/questions">
+            <Link href="/questions" className="flex items-center gap-2">
               <ArrowLeft size={18} />
               <span>Back to Questions</span>
             </Link>
@@ -222,15 +280,14 @@ export function AskQuestionForm() {
 
             <div className="relative space-y-3">
               <div className="inline-flex items-center rounded-xl bg-[#EAF2FF] px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-[#0B3F8C]">
-                New Question
+                CORTEX COMMUNITY
               </div>
               <div className="max-w-4xl space-y-2">
                 <CardTitle className="text-2xl font-bold tracking-tight text-[#082B63] sm:text-3xl">
-                  Ask the Community
+                  Ask a Public Question
                 </CardTitle>
                 <p className="text-sm leading-relaxed text-[#1F2937]/70">
-                  Select a category, write a descriptive title, explain the details in Markdown,
-                  and attach relevant tags so instructors and peers can provide accurate solutions.
+                  Select a category, write a descriptive title, and explain the details so instructors and peers can provide accurate solutions.
                 </p>
               </div>
             </div>
@@ -245,7 +302,7 @@ export function AskQuestionForm() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6 px-6 py-6">
-            {/* Category Dropdown */}
+            {/* 1. Category Dropdown */}
             <div className="space-y-2">
               <Label htmlFor="question-category" className="text-sm font-semibold text-[#082B63]">
                 Category {isLoadingTaxonomy ? "(Loading categories...)" : ""}
@@ -283,7 +340,7 @@ export function AskQuestionForm() {
               )}
             </div>
 
-            {/* Question Title */}
+            {/* 2. Question Title */}
             <div className="space-y-2">
               <Label htmlFor="question-title" className="text-sm font-semibold text-[#082B63]">
                 Question Title
@@ -303,25 +360,101 @@ export function AskQuestionForm() {
               )}
             </div>
 
-            {/* Markdown Description */}
+            {/* 3. Problem Description & Photo Section (Replaced Markdown Editor) */}
             <div className="space-y-2">
-              <CortexMarkdownEditor
-                value={content}
-                onChange={(val) => {
-                  setContent(val);
-                  if (errors.content) setErrors((prev) => ({ ...prev, content: undefined }));
-                }}
-                minHeight={320}
-                label="Description"
-                description="Explain your technical question clearly and include code snippets with syntax highlighting."
-                tips={["Use triple backticks for code blocks with language identifiers (e.g. ```java or ```typescript)"]}
+              <div className="flex items-center justify-between">
+                <Label htmlFor="question-description" className="text-sm font-semibold text-[#082B63]">
+                  DESCRIPTION <span className="text-xs font-normal text-slate-400">(Optional)</span>
+                </Label>
+                <span className="text-xs text-slate-400">Attach screenshot or photo</span>
+              </div>
+
+              <Textarea
+                id="question-description"
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+                placeholder="Describe what you tried or add context to your error..."
+                className="min-h-[120px] rounded-xl border border-[#E9EEF5] bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#0B3F8C] focus:ring-[color:rgb(11_63_140_/_0.12)] transition-colors resize-none leading-relaxed"
               />
-              {errors.content && (
-                <p className="text-xs font-medium text-rose-600">{errors.content}</p>
+
+              {/* Hidden file input */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files && e.target.files.length > 0) {
+                    handleFilesAdded(e.target.files);
+                    e.target.value = "";
+                  }
+                }}
+              />
+
+              {/* Image Preview or Dropzone */}
+              {attachedImage ? (
+                <div className="relative mt-2 overflow-hidden rounded-xl border border-[#E9EEF5] bg-slate-50/60 p-3">
+                  <div className="flex items-center gap-3">
+                    <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={attachedImage.previewUrl}
+                        alt="Attached screenshot"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold text-slate-800">{attachedImage.name}</p>
+                      <p className="text-[11px] text-slate-400">{attachedImage.size}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleRemoveImage}
+                      className="flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition-colors cursor-pointer"
+                      aria-label="Remove image"
+                    >
+                      <X size={14} weight="bold" />
+                      <span>Remove</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDragging(true);
+                  }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsDragging(false);
+                    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                      handleFilesAdded(e.dataTransfer.files);
+                    }
+                  }}
+                  onClick={() => fileInputRef.current?.click()}
+                  className={`mt-2 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-6 text-center transition-all cursor-pointer ${
+                    isDragging
+                      ? "border-blue-600 bg-blue-50/70"
+                      : "border-[#E9EEF5] bg-slate-50/50 hover:border-blue-400 hover:bg-blue-50/30"
+                  }`}
+                >
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#0B3F8C] shadow-2xs border border-slate-200/80">
+                    <UploadSimple size={20} weight="bold" />
+                  </div>
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-semibold text-slate-800">
+                      <span className="text-[#0B3F8C] hover:underline">Click to upload</span> or drag and drop
+                    </p>
+                    <p className="text-[11px] text-slate-400">
+                      Attach screenshot or diagram (PNG, JPG, WebP up to 10MB)
+                    </p>
+                  </div>
+                </div>
               )}
             </div>
 
-            {/* Tags Selection & Suggestions */}
+            {/* 4. Tags Selection & Suggestions */}
             <div className="space-y-3 pt-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="question-tags" className="text-sm font-semibold text-[#082B63]">
@@ -418,7 +551,7 @@ export function AskQuestionForm() {
               )}
             </div>
 
-            {/* Submit Action Bar */}
+            {/* 5. Submit Action Bar */}
             <div className="flex flex-col gap-3 border-t border-[#E9EEF5] pt-5 sm:flex-row sm:justify-end">
               <Button
                 asChild
@@ -431,7 +564,7 @@ export function AskQuestionForm() {
                 type="button"
                 disabled={isSubmitting}
                 onClick={handleSubmit}
-                className="h-11 rounded-xl bg-[#0B3F8C] px-6 text-white hover:bg-[#082B63] font-semibold shadow-sm transition-all disabled:opacity-50"
+                className="h-11 rounded-xl bg-[#0B3F8C] px-6 text-white hover:bg-[#082B63] font-semibold shadow-sm transition-all disabled:opacity-50 cursor-pointer"
               >
                 <Plus size={18} className="mr-1.5" />
                 <span>{isSubmitting ? "Publishing..." : "Publish Question"}</span>

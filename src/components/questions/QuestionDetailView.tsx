@@ -371,6 +371,18 @@ export function QuestionDetailView({ question }: QuestionDetailViewProps) {
               <MarkdownPreview source={question.content} className="bg-transparent" />
             </div>
 
+            {/* Attached Photo Display */}
+            {question.imageUrl && !question.content?.includes(question.imageUrl) && (
+              <div className="relative mb-6 overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-900/5 max-h-[500px]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={question.imageUrl}
+                  alt={question.title}
+                  className="w-full h-auto max-h-[500px] object-contain mx-auto"
+                />
+              </div>
+            )}
+
             {/* Topic Tags */}
             <div className="flex flex-wrap items-center gap-1.5 mb-5">
               {question.tags.map((tag) => (

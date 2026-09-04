@@ -246,8 +246,16 @@ export async function fetchApi<T = unknown>(
     reqHeaders["Content-Type"] = "application/json";
   }
 
+  const isAuthEndpoint =
+    url.includes("/auth/login") ||
+    url.includes("/auth/register") ||
+    url.includes("/auth/verify-otp") ||
+    url.includes("/auth/resend-otp") ||
+    url.includes("/auth/forgot-password") ||
+    url.includes("/auth/reset-password");
+
   const token = await resolveAuthToken();
-  if (token && !reqHeaders["Authorization"]) {
+  if (token && !isAuthEndpoint && !reqHeaders["Authorization"]) {
     reqHeaders["Authorization"] = `Bearer ${token}`;
   }
 
